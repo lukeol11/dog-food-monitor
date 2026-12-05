@@ -1,0 +1,23 @@
+{
+  "name": "dog-food-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "author": "",
+  "license": "ISC",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "lint": "npm run lint --workspaces",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "npm-run-all2": "^9.0.3",
+    "prettier": "^3.10.2"
+  },
+  "engines": {
+    "node": ">=26.14.0"
+  }
+}
