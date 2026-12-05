@@ -1,0 +1,68 @@
+name: Quality checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: quality-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  format-and-lint:
+    name: Format & lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx prettier --check .
+      - run: npm run lint
+
+  server:
+    name: Server type check & tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check -w server
+      - run: npm test -w server
+      - run: npm run test:integration -w server
+
+  client:
+    name: Client build & tests
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://localhost:5432/unused
+      TRACTIVE_EMAIL: ci@example.com
+      TRACTIVE_PASSWORD: ci-unused
+      TRACTIVE_CLIENT_ID: ci-unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start server for API client generation
+        run: |
+          npm run build -w server
+          node server/dist/main.js > server.log 2>&1 &
+          npx --yes wait-on@8.0.3 --timeout 60000 http-get://localhost:3000/api-json
+      - run: npm run build -w client
+      - run: npx vitest run
+        working-directory: client
+      - name: Server log
+        if: failure()
+        run: cat server.log || true

@@ -13,6 +13,7 @@ export const ignores = globalIgnores([
   '**/dist-ssr/**',
   '**/coverage/**',
   '**/src/client/**',
+  '**/src/generated/**',
 ])
 
 export const tests = {

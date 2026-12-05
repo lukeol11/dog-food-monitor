@@ -2,9 +2,11 @@ language: en
 words:
   - geofence
   - latlong
+  - nvmrc
   - rcvd
   - unstub
   - vedba
+  - vitest
 ignoreRegExpList:
   # URL-encoded characters, e.g. %2Fuser
   - '/%[0-9A-Fa-f]{2}/g'
