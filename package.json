@@ -13,7 +13,8 @@
     "lint": "oxlint --type-aware && eslint . --cache",
     "lint:fix": "oxlint --type-aware --fix && eslint . --cache --fix",
     "format": "prettier --write .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "type-check": "npm run type-check --workspaces"
   },
   "devDependencies": {
     "@cspell/eslint-plugin": "^10.7.0",

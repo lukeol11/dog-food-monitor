@@ -57,3 +57,4 @@ pids/
 Thumbs.db
 
 client/src/client/
+server/src/generated/

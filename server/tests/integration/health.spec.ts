@@ -3,19 +3,26 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { App } from 'supertest/types.js'
 import { AppModule } from '../../src/app.module.js'
+import { PrismaService } from '../../src/prisma/prisma.service.js'
+import { createPrismaStub } from './prisma.stub.js'
 
 describe('Health endpoints (integration)', () => {
   let app: INestApplication<App>
+  let prisma = createPrismaStub()
   const fetchMock = vi.fn()
 
   beforeEach(async () => {
+    prisma = createPrismaStub()
     vi.stubEnv('TRACTIVE_EMAIL', 'test@example.com')
     vi.stubEnv('TRACTIVE_PASSWORD', 'test-password')
     vi.stubEnv('TRACTIVE_CLIENT_ID', 'test-client-id')
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockReset()
 
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile()
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue(prisma)
+      .compile()
     app = moduleRef.createNestApplication()
     await app.init()
   })
@@ -43,6 +50,22 @@ describe('Health endpoints (integration)', () => {
       details: {},
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('GET /health/ready is up when the database answers', async () => {
+    const res = await request(app.getHttpServer()).get('/health/ready').expect(200)
+
+    expect(res.body.details).toMatchObject({ database: { status: 'up' } })
+    expect(prisma.$queryRawUnsafe).toHaveBeenCalledWith('SELECT 1')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('GET /health/ready returns 503 when the database query fails', async () => {
+    prisma.$queryRawUnsafe.mockRejectedValue(new Error('Connection terminated unexpectedly'))
+
+    const res = await request(app.getHttpServer()).get('/health/ready').expect(503)
+
+    expect(res.body.error).toMatchObject({ database: { status: 'down' } })
   })
 
   it('GET /health/dependencies is up when both Tractive APIs answer', async () => {

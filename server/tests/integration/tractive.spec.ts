@@ -3,9 +3,12 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { App } from 'supertest/types.js'
 import { AppModule } from '../../src/app.module.js'
+import { PrismaService } from '../../src/prisma/prisma.service.js'
+import { createPrismaStub } from './prisma.stub.js'
 
 describe('Tractive endpoints (integration)', () => {
   let app: INestApplication<App>
+  const prisma = createPrismaStub()
   const fetchMock = vi.fn()
   let routes: Record<string, { status?: number; body: unknown }>
 
@@ -18,7 +21,10 @@ describe('Tractive endpoints (integration)', () => {
     vi.stubEnv('TRACTIVE_CLIENT_ID', 'test-client-id')
     vi.stubGlobal('fetch', fetchMock)
 
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile()
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue(prisma)
+      .compile()
     app = moduleRef.createNestApplication()
     await app.init()
   })
@@ -144,6 +150,7 @@ describe('Tractive endpoints (integration)', () => {
 
 describe('Tractive endpoints when the login is rejected (integration)', () => {
   let app: INestApplication<App>
+  const prisma = createPrismaStub()
   const fetchMock = vi.fn()
 
   beforeAll(async () => {
@@ -155,7 +162,10 @@ describe('Tractive endpoints when the login is rejected (integration)', () => {
       new Response(JSON.stringify({ code: 4002, message: 'Invalid credentials' }), { status: 401 }),
     )
 
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile()
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue(prisma)
+      .compile()
     app = moduleRef.createNestApplication()
     await app.init()
   })
