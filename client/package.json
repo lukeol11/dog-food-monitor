@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:unit": "vitest",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build"
+    "type-check": "vue-tsc --build",
+    "pretype-check": "openapi-ts"
   },
   "dependencies": {
     "pinia": "^4.0.3",
@@ -17,6 +18,8 @@
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@hey-api/vite-plugin": "^0.3.2",
     "@tsconfig/node24": "^24.0.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.13.4",

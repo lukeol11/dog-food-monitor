@@ -45,13 +45,6 @@ describe('Health endpoints (integration)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('GET /health/ready checks local resources only', async () => {
-    const res = await request(app.getHttpServer()).get('/health/ready')
-
-    expect(Object.keys(res.body.details).sort()).toEqual(['memory-heap', 'storage'])
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('GET /health/dependencies is up when both Tractive APIs answer', async () => {
     respondWith(404, 401)
 

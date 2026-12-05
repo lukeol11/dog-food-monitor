@@ -8,7 +8,12 @@ import tseslint from 'typescript-eslint'
 
 const SOURCE_FILES = '**/*.{vue,ts,mts,cts,tsx,js,mjs,cjs}'
 
-export const ignores = globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**'])
+export const ignores = globalIgnores([
+  '**/dist/**',
+  '**/dist-ssr/**',
+  '**/coverage/**',
+  '**/src/client/**',
+])
 
 export const tests = {
   ...pluginVitest.configs.recommended,
