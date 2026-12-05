@@ -7,6 +7,10 @@ export default defineConfigWithVueTs(
   ignores,
   ...pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,
+  {
+    files: ['**/*.{vue,ts,mts,tsx}'],
+    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
+  },
   tests,
   spelling,
   ...last,

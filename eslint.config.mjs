@@ -26,7 +26,11 @@ export const last = [
 
 export default defineConfig(
   ignores,
-  { files: ['**/*.{ts,mts,cts,tsx}'], extends: [tseslint.configs.recommended] },
+  {
+    files: ['**/*.{ts,mts,cts,tsx}'],
+    extends: [tseslint.configs.recommended],
+    languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } },
+  },
   tests,
   spelling,
   ...last,
