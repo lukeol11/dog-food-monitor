@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "vue", "vitest"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["**/dist/**", "**/dist-ssr/**", "**/coverage/**"],
+  "overrides": [
+    {
+      "files": ["client/**"],
+      "env": { "browser": true }
+    },
+    {
+      "files": ["server/**"],
+      "env": { "node": true },
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "typescript/no-floating-promises": "error"
+      }
+    },
+    {
+      "files": ["server/tests/**"],
+      "rules": {
+        "vitest/expect-expect": [
+          "error",
+          { "assertFunctionNames": ["expect", "request.**.expect"] }
+        ],
+        "vitest/require-mock-type-parameters": "off"
+      }
+    }
+  ]
+}

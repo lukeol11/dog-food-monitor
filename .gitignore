@@ -1,26 +1,21 @@
-# Dependencies
 node_modules/
 
-# Build output
 dist/
 dist-ssr/
 build/
 *.tsbuildinfo
 
-# Tests
 coverage/
 .nyc_output/
 __screenshots__/
 cypress/videos/
 cypress/screenshots/
 
-# Caches / temp
 .eslintcache
 *.timestamp-*-*.mjs
 .temp/
 .tmp/
 
-# Logs
 logs/
 *.log
 npm-debug.log*
@@ -30,19 +25,16 @@ pnpm-debug.log*
 lerna-debug.log*
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-# Runtime data
 pids/
 *.pid
 *.seed
 *.pid.lock
 
-# Environment files
 .env
 .env.*
 !.env.example
 *.local
 
-# Editors / IDEs
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
@@ -61,6 +53,5 @@ pids/
 *.sln
 *.sw?
 
-# OS
 .DS_Store
 Thumbs.db
