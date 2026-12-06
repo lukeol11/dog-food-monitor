@@ -1,0 +1,16 @@
+services:
+  server:
+    image: ghcr.io/lukeol11/dog-food-monitor-server:${SERVER_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${SERVER_PORT:-3000}:3000'
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to your PostgreSQL connection string}
+      TRACTIVE_EMAIL: ${TRACTIVE_EMAIL:?set TRACTIVE_EMAIL}
+      TRACTIVE_PASSWORD: ${TRACTIVE_PASSWORD:?set TRACTIVE_PASSWORD}
+      TRACTIVE_CLIENT_ID: ${TRACTIVE_CLIENT_ID:?set TRACTIVE_CLIENT_ID}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}

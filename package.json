@@ -4,7 +4,7 @@
   "private": true,
   "description": "",
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "workspaces": [
     "client",
     "server"

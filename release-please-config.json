@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "465e3cf0cf177fc701f115fae3b436ec4413507d",
+  "include-component-in-tag": true,
+  "separate-pull-requests": false,
+  "bump-minor-pre-major": true,
+  "packages": {
+    "server": {
+      "release-type": "node",
+      "component": "server"
+    },
+    "client": {
+      "release-type": "node",
+      "component": "client"
+    }
+  }
+}
