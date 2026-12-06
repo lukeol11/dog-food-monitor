@@ -4,14 +4,10 @@
   "include-component-in-tag": true,
   "separate-pull-requests": false,
   "bump-minor-pre-major": true,
+  "draft": true,
+  "force-tag-creation": true,
   "packages": {
-    "server": {
-      "release-type": "node",
-      "component": "server"
-    },
-    "client": {
-      "release-type": "node",
-      "component": "client"
-    }
+    "server": { "release-type": "node", "component": "server" },
+    "client": { "release-type": "node", "component": "client" }
   }
 }

@@ -1,9 +1,8 @@
 # Dog Food Monitor
 
 [![Quality checks](https://img.shields.io/github/actions/workflow/status/lukeol11/dog-food-monitor/quality-checks.yml?branch=main&label=quality%20checks&logo=githubactions&logoColor=white)](https://github.com/lukeol11/dog-food-monitor/actions/workflows/quality-checks.yml)
-[![Release](https://img.shields.io/github/actions/workflow/status/lukeol11/dog-food-monitor/release.yml?branch=main&label=release&logo=githubactions&logoColor=white)](https://github.com/lukeol11/dog-food-monitor/actions/workflows/release.yml)
-[![Server version](https://img.shields.io/github/v/release/lukeol11/dog-food-monitor?filter=server-v*&label=server&color=e0234e)](https://github.com/lukeol11/dog-food-monitor/releases?q=server-v)
-[![Client version](https://img.shields.io/github/v/release/lukeol11/dog-food-monitor?filter=client-v*&label=client&color=42b883)](https://github.com/lukeol11/dog-food-monitor/releases?q=client-v)
+[![Server image](https://img.shields.io/github/actions/workflow/status/lukeol11/dog-food-monitor/server-image.yml?label=server%20image&logo=docker&logoColor=white)](https://github.com/lukeol11/dog-food-monitor/actions/workflows/server-image.yml)
+[![Server version](https://img.shields.io/github/v/tag/lukeol11/dog-food-monitor?filter=server-v*&label=server&color=e0234e)](https://github.com/lukeol11/dog-food-monitor/tags)
 [![License: MIT](https://img.shields.io/github/license/lukeol11/dog-food-monitor)](LICENSE)
 
 ![Node](https://img.shields.io/badge/node-26.14.0-339933?logo=nodedotjs&logoColor=white)
@@ -95,7 +94,7 @@ npm run dev -w client   # http://localhost:5173
 
 ## Running the server with Docker
 
-Each server release publishes an image to `ghcr.io/lukeol11/dog-food-monitor-server`. [`server/docker-compose.yml`](server/docker-compose.yml) runs it; configure it with environment variables (or a `.env` file next to the compose file):
+Each server version publishes an image to `ghcr.io/lukeol11/dog-food-monitor-server`. [`server/docker-compose.yml`](server/docker-compose.yml) runs it; configure it with environment variables (or a `.env` file next to the compose file):
 
 ```sh
 cd server
@@ -115,4 +114,11 @@ The other variables match the [server environment](#3-server-environment) table 
 
 ## Releases
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please). Use [Conventional Commits](https://www.conventionalcommits.org) (`fix:`, `feat:`, `feat!:`). Merging to `main` releases only the packages whose folders changed, and a server release also publishes its Docker image.
+Versioning is automated with [release-please](https://github.com/googleapis/release-please). Use [Conventional Commits](https://www.conventionalcommits.org) (`fix:` → patch, `feat:` → minor, `feat!:` → breaking). When changes merge to `main`, only the packages whose folders changed are versioned: their `package.json` version and `CHANGELOG.md` are updated and a `server-v<version>` or `client-v<version>` tag is created. GitHub releases are kept as drafts.
+
+A new server version also publishes `ghcr.io/lukeol11/dog-food-monitor-server:<version>` and `:latest`. To publish an image by hand, push a tag:
+
+```sh
+git tag server-v0.1.0
+git push origin server-v0.1.0
+```
