@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common'
 import {
   ApiBadGatewayResponse,
+  ApiBearerAuth,
   ApiBadRequestResponse,
   ApiExtraModels,
   ApiNotFoundResponse,
@@ -8,6 +9,7 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
   getSchemaPath,
 } from '@nestjs/swagger'
 import { BatteryDto } from './dto/battery.dto.js'
@@ -20,6 +22,8 @@ import { TrackerDto } from './dto/tracker.dto.js'
 import { TractiveService } from './tractive.service.js'
 
 @ApiTags('tractive')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Missing or invalid Firebase ID token' })
 @ApiBadGatewayResponse({ description: 'Tractive request failed' })
 @ApiServiceUnavailableResponse({
   description:

@@ -5,7 +5,7 @@ import { AppModule } from './app.module.js'
 async function bootstrap() {
   const app = await NestFactory.create(AppModule)
 
-  const config = new DocumentBuilder().setTitle('Dog Food Monitor').build()
+  const config = new DocumentBuilder().setTitle('Dog Food Monitor').addBearerAuth().build()
   const documentFactory = () => SwaggerModule.createDocument(app, config)
   SwaggerModule.setup('api', app, documentFactory)
 

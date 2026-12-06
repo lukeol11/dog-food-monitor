@@ -1,8 +1,10 @@
 language: en
 words:
+  - buildx
   - geofence
   - latlong
   - nvmrc
+  - opencontainers
   - rcvd
   - unstub
   - vedba

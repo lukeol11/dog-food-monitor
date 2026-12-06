@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { App } from 'supertest/types.js'
 import { AppModule } from '../../src/app.module.js'
+import { AuthGuard } from '../../src/auth/auth.guard.js'
 import { PrismaService } from '../../src/prisma/prisma.service.js'
 import { createPrismaStub } from './prisma.stub.js'
 
@@ -24,6 +25,8 @@ describe('Tractive endpoints (integration)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      .overrideProvider(AuthGuard)
+      .useValue({ canActivate: () => true })
       .compile()
     app = moduleRef.createNestApplication()
     await app.init()
@@ -165,6 +168,8 @@ describe('Tractive endpoints when the login is rejected (integration)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      .overrideProvider(AuthGuard)
+      .useValue({ canActivate: () => true })
       .compile()
     app = moduleRef.createNestApplication()
     await app.init()

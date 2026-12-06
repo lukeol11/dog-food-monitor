@@ -4,6 +4,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import App from '../App.vue'
 import router from '../router'
 
+vi.mock('@/firebase', () => ({ auth: { currentUser: null } }))
+vi.mock('firebase/auth', () => ({
+  onAuthStateChanged: vi.fn<typeof import('firebase/auth').onAuthStateChanged>(),
+  signOut: vi.fn<typeof import('firebase/auth').signOut>(),
+}))
+
 describe('App', () => {
   beforeEach(() => {
     client.setConfig({ baseUrl: 'http://localhost/api' })
@@ -14,7 +20,7 @@ describe('App', () => {
   })
 
   it('opens the health page by default', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed')))
 
     await router.push('/')
     await router.isReady()
@@ -23,5 +29,6 @@ describe('App', () => {
 
     expect(router.currentRoute.value.path).toBe('/health')
     expect(wrapper.find('h1').text()).toBe('Health')
+    expect(wrapper.find('nav').text()).toContain('Sign in')
   })
 })

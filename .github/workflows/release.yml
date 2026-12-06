@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Version changed packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      server_released: ${{ steps.release.outputs['server--release_created'] || steps.release-pr.outputs['server--release_created'] }}
+      server_tag: ${{ steps.release.outputs['server--tag_name'] || steps.release-pr.outputs['server--tag_name'] }}
+    steps:
+      - name: Open or update release PR
+        id: release-pr
+        uses: googleapis/release-please-action@v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Merge release PR
+        if: steps.release-pr.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ fromJSON(steps.release-pr.outputs.pr).number }}
+        run: gh pr merge "$PR_NUMBER" --squash --delete-branch --repo "$GITHUB_REPOSITORY"
+
+      - name: Tag versions
+        if: steps.release-pr.outputs.prs_created == 'true'
+        id: release
+        uses: googleapis/release-please-action@v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-pull-request: true
+
+  server-image:
+    name: Server image
+    needs: release
+    if: needs.release.outputs.server_released == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/server-image.yml
+    with:
+      tag: ${{ needs.release.outputs.server_tag }}
