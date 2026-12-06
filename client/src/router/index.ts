@@ -6,6 +6,7 @@ const router = createRouter({
   routes: [
     { path: '/', redirect: '/health' },
     { path: '/health', name: 'health', component: HealthView },
+    { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   ],
 })
 
