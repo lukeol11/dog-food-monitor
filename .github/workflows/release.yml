@@ -33,8 +33,10 @@ jobs:
         if: steps.release-pr.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ fromJSON(steps.release-pr.outputs.pr).number }}
-        run: gh pr merge "$PR_NUMBER" --squash --delete-branch --repo "$GITHUB_REPOSITORY"
+          PR_JSON: ${{ steps.release-pr.outputs.pr }}
+        run: |
+          PR_NUMBER=$(jq -r '.number' <<< "$PR_JSON")
+          gh pr merge "$PR_NUMBER" --squash --delete-branch --repo "$GITHUB_REPOSITORY"
 
       - name: Tag versions
         if: steps.release-pr.outputs.prs_created == 'true'
