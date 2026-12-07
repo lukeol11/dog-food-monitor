@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { signOut, type User } from 'firebase/auth'
 import { ref } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
 import AuthStatus from '../components/AuthStatus.vue'
 
 const currentUser = ref<Pick<User, 'email'> | null>(null)
@@ -30,6 +31,7 @@ describe('AuthStatus', () => {
   beforeEach(() => {
     currentUser.value = null
     vi.mocked(signOut).mockClear()
+    setActivePinia(createPinia())
   })
 
   it('links to sign in when signed out', async () => {

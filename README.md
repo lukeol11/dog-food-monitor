@@ -53,11 +53,18 @@ cp server/.env.example server/.env
 | Variable              | Description                                                                |
 | --------------------- | -------------------------------------------------------------------------- |
 | `DATABASE_URL`        | PostgreSQL connection string                                               |
-| `TRACTIVE_EMAIL`      | Tractive account email                                                     |
-| `TRACTIVE_PASSWORD`   | Tractive account password                                                  |
 | `TRACTIVE_CLIENT_ID`  | Client ID of Tractive's web app (ask the project maintainer)               |
 | `FIREBASE_PROJECT_ID` | Firebase project ID, used to verify sign-in tokens                         |
+| `ENCRYPTION_KEY`      | Encrypts stored Tractive passwords and sessions; see below                 |
 | `AUTH_ENABLED`        | `true` (default) to require sign-in. `false` is for local development only |
+
+Generate `ENCRYPTION_KEY` once and keep it safe. Changing or losing it means every user has to reconnect their Tractive account:
+
+```sh
+openssl rand -base64 32
+```
+
+Once signed in, each user connects their own Tractive account with `PUT /users/tractive-account?email=<your email>`.
 
 Apply database migrations:
 
@@ -99,8 +106,7 @@ Each server version publishes an image to `ghcr.io/lukeol11/dog-food-monitor-ser
 ```sh
 cd server
 DATABASE_URL=postgresql://user:pass@host:5432/db \
-TRACTIVE_EMAIL=... TRACTIVE_PASSWORD=... TRACTIVE_CLIENT_ID=... \
-FIREBASE_PROJECT_ID=... \
+TRACTIVE_CLIENT_ID=... FIREBASE_PROJECT_ID=... ENCRYPTION_KEY=... \
 docker compose up -d
 ```
 

@@ -13,8 +13,6 @@ describe('Health endpoints (integration)', () => {
 
   beforeEach(async () => {
     prisma = createPrismaStub()
-    vi.stubEnv('TRACTIVE_EMAIL', 'test@example.com')
-    vi.stubEnv('TRACTIVE_PASSWORD', 'test-password')
     vi.stubEnv('TRACTIVE_CLIENT_ID', 'test-client-id')
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockReset()

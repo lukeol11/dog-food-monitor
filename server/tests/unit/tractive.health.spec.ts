@@ -1,6 +1,9 @@
 import { FetchHealthIndicator, HealthIndicatorService } from '@nestjs/terminus'
 import { TractiveHealthIndicator } from '../../src/health/tractive.health.js'
-import { TRACTIVE_APS_URL, TRACTIVE_GRAPH_URL } from '../../src/tractive/tractive-api.client.js'
+import {
+  TRACTIVE_APS_URL,
+  TRACTIVE_GRAPH_URL,
+} from '../../src/api-clients/tractive/tractive-http.js'
 
 describe('TractiveHealthIndicator', () => {
   let fetchMock: ReturnType<typeof vi.fn>

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { FetchHealthIndicator } from '@nestjs/terminus'
-import { TRACTIVE_APS_URL, TRACTIVE_GRAPH_URL } from '../tractive/tractive-api.client.js'
+import { TRACTIVE_APS_URL, TRACTIVE_GRAPH_URL } from '../api-clients/tractive/tractive-http.js'
 
 @Injectable()
 export class TractiveHealthIndicator {

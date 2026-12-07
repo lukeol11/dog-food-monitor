@@ -13,8 +13,6 @@ describe('Authentication (integration)', () => {
   beforeAll(async () => {
     vi.stubEnv('AUTH_ENABLED', 'true')
     vi.stubEnv('FIREBASE_PROJECT_ID', 'test-project')
-    vi.stubEnv('TRACTIVE_EMAIL', 'test@example.com')
-    vi.stubEnv('TRACTIVE_PASSWORD', 'test-password')
     vi.stubEnv('TRACTIVE_CLIENT_ID', 'test-client-id')
     vi.stubGlobal('fetch', fetchMock)
 
@@ -33,14 +31,14 @@ describe('Authentication (integration)', () => {
   })
 
   it('rejects a protected route without a token', async () => {
-    const res = await request(app.getHttpServer()).get('/tractive/trackers').expect(401)
+    const res = await request(app.getHttpServer()).get('/pets').expect(401)
     expect(res.body.message).toBe('Missing bearer token')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('rejects a malformed token', async () => {
     const res = await request(app.getHttpServer())
-      .get('/tractive/pets')
+      .get('/pets')
       .set('Authorization', 'Bearer not-a-jwt')
       .expect(401)
     expect(res.body.message).toBe('Invalid or expired token')

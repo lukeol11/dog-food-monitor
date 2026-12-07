@@ -8,3 +8,30 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id              String           @id @default(uuid()) @db.Uuid
+  firebaseUid     String           @unique @map("firebase_uid")
+  email           String           @unique
+  name            String?
+  timezone        String           @default("UTC")
+  tractiveAccount TractiveAccount?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model TractiveAccount {
+  userId           String    @id @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email            String
+  password         String
+  tractiveUserId   String?   @map("tractive_user_id")
+  sessionToken     String?   @map("session_token")
+  sessionExpiresAt DateTime? @map("session_expires_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@map("tractive_accounts")
+}

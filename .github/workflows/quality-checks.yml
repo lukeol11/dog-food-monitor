@@ -45,8 +45,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://localhost:5432/unused
-      TRACTIVE_EMAIL: ci@example.com
-      TRACTIVE_PASSWORD: ci-unused
       TRACTIVE_CLIENT_ID: ci-unused
     steps:
       - uses: actions/checkout@v4
