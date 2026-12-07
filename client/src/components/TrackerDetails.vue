@@ -4,6 +4,8 @@ import type { TrackerSummary } from '@/api/pets'
 defineProps<{ summary: TrackerSummary }>()
 
 const humanize = (value: string) => value.toLowerCase().replaceAll('_', ' ')
+const degrees = (celsius: number) => `${Math.round(celsius)}�C`
+const iconUrl = (icon: string) => `https://openweathermap.org/img/wn/${icon}@2x.png`
 </script>
 
 <template>
@@ -20,6 +22,16 @@ const humanize = (value: string) => value.toLowerCase().replaceAll('_', ' ')
     </dd>
     <dt>Power mode</dt>
     <dd>{{ humanize(summary.tracker.powerMode) }}</dd>
+    <template v-if="summary.weather">
+      <dt>Weather</dt>
+      <dd class="weather">
+        <img v-if="summary.weather.icon" :src="iconUrl(summary.weather.icon)" alt="" />
+        <span>
+          {{ degrees(summary.weather.temperatureC) }} � {{ summary.weather.description }}
+          <small>feels like {{ degrees(summary.weather.feelsLikeC) }}</small>
+        </span>
+      </dd>
+    </template>
   </dl>
 </template>
 
@@ -33,5 +45,22 @@ const humanize = (value: string) => value.toLowerCase().replaceAll('_', ' ')
 
 dd {
   margin: 0;
+}
+
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.weather img {
+  width: 2rem;
+  height: 2rem;
+  margin: -0.5rem 0;
+}
+
+.weather small {
+  display: block;
+  color: #6b7280;
 }
 </style>

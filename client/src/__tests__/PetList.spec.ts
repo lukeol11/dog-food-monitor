@@ -66,6 +66,37 @@ describe('PetList', () => {
     expect(card.text()).toContain('87%')
   })
 
+  it('shows the current weather at the tracker', async () => {
+    serve({
+      '/api/pets': () => json([pet]),
+      '/api/trackers': () => json([tracker('TRACKER1')]),
+      '/api/trackers/TRACKER1/weather': () =>
+        json({ temperatureC: 8.4, feelsLikeC: 5.6, description: 'light rain', icon: '10d' }),
+    })
+
+    const weather = (await mountList()).find('.pet .weather')
+
+    expect(weather.text()).toContain('8�C � light rain')
+    expect(weather.text()).toContain('feels like 6�C')
+    expect(weather.find('img').attributes('src')).toBe(
+      'https://openweathermap.org/img/wn/10d@2x.png',
+    )
+  })
+
+  it('leaves out the weather when it is unavailable', async () => {
+    serve({
+      '/api/pets': () => json([pet]),
+      '/api/trackers': () => json([tracker('TRACKER1')]),
+      '/api/trackers/TRACKER1/weather': () =>
+        json({ message: 'Weather is not configured on this server' }, 503),
+    })
+
+    const card = (await mountList()).find('.pet')
+
+    expect(card.find('.weather').exists()).toBe(false)
+    expect(card.text()).not.toContain('Weather')
+  })
+
   it('falls back to the battery state when hardware details are unavailable', async () => {
     serve({
       '/api/pets': () => json([pet]),

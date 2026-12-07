@@ -2,14 +2,17 @@ import {
   petsControllerList,
   trackersControllerGetHardware,
   trackersControllerList,
+  weatherControllerGetAtTracker,
   type PetDto,
   type TrackerDto,
+  type WeatherDto,
 } from '@/client'
 import { unwrap } from './request'
 
 export interface TrackerSummary {
   tracker: TrackerDto
   batteryLevel: number | null
+  weather: WeatherDto | null
 }
 
 export interface PetWithTracker {
@@ -30,6 +33,22 @@ async function fetchBatteryLevel(trackerId: string): Promise<number | null> {
   }
 }
 
+async function fetchWeather(trackerId: string): Promise<WeatherDto | null> {
+  try {
+    return unwrap(await weatherControllerGetAtTracker({ path: { id: trackerId } }))
+  } catch {
+    return null
+  }
+}
+
+async function fetchTrackerSummary(tracker: TrackerDto): Promise<TrackerSummary> {
+  const [batteryLevel, weather] = await Promise.all([
+    fetchBatteryLevel(tracker.hwId),
+    fetchWeather(tracker.hwId),
+  ])
+  return { tracker, batteryLevel, weather }
+}
+
 export async function fetchPetsOverview(): Promise<PetsOverview> {
   const [pets, trackers] = await Promise.all([
     petsControllerList().then(unwrap),
@@ -37,10 +56,7 @@ export async function fetchPetsOverview(): Promise<PetsOverview> {
   ])
   const summaries = new Map(
     await Promise.all(
-      trackers.map(
-        async (tracker) =>
-          [tracker.hwId, { tracker, batteryLevel: await fetchBatteryLevel(tracker.hwId) }] as const,
-      ),
+      trackers.map(async (tracker) => [tracker.hwId, await fetchTrackerSummary(tracker)] as const),
     ),
   )
   const worn = new Set(pets.map((pet) => pet.trackerId))
