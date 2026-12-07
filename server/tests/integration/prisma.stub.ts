@@ -16,6 +16,7 @@ export function createPrismaStub() {
     $disconnect: vi.fn().mockResolvedValue(undefined),
     user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     tractiveAccounts,
+    weatherReading: { create: vi.fn().mockResolvedValue({}) },
     tractiveAccount: {
       findUnique: vi.fn(({ where }: Where) =>
         Promise.resolve(tractiveAccounts.get(where.userId) ?? null),

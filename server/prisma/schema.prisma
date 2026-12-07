@@ -35,3 +35,30 @@ model TractiveAccount {
 
   @@map("tractive_accounts")
 }
+
+model WeatherReading {
+  id                String   @id @default(uuid()) @db.Uuid
+  trackerId         String   @map("tracker_id")
+  latitude          Float
+  longitude         Float
+  locationTime      DateTime @map("location_time")
+  observedAt        DateTime @map("observed_at")
+  condition         String
+  description       String
+  icon              String
+  temperatureC      Float    @map("temperature_c")
+  feelsLikeC        Float    @map("feels_like_c")
+  humidityPercent   Int      @map("humidity_percent")
+  windSpeedMps      Float    @map("wind_speed_mps")
+  windGustMps       Float?   @map("wind_gust_mps")
+  windDirectionDeg  Int      @map("wind_direction_deg")
+  cloudCoverPercent Int      @map("cloud_cover_percent")
+  rainMmLastHour    Float    @map("rain_mm_last_hour")
+  snowMmLastHour    Float    @map("snow_mm_last_hour")
+  sunrise           DateTime
+  sunset            DateTime
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@index([trackerId, observedAt])
+  @@map("weather_readings")
+}

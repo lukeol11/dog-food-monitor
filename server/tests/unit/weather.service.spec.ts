@@ -3,6 +3,7 @@ import type { CurrentWeather } from 'openweather-api-node'
 import type { OpenWeatherMapApiClient } from '../../src/api-clients/open-weather-map/open-weather-map-api-client.service.js'
 import type { TractiveApiClient } from '../../src/api-clients/tractive/tractive-api-client.service.js'
 import type { User } from '../../src/generated/prisma/client.js'
+import type { PrismaService } from '../../src/prisma/prisma.service.js'
 import { WeatherService } from '../../src/weather/weather.service.js'
 
 const user = { id: 'user-1' } as User
@@ -47,15 +48,18 @@ const current = {
 describe('WeatherService', () => {
   let tractive: { getLocation: ReturnType<typeof vi.fn> }
   let openWeatherMap: { getCurrentWeather: ReturnType<typeof vi.fn> }
+  let createReading: ReturnType<typeof vi.fn>
   let service: WeatherService
 
   beforeEach(() => {
     vi.useFakeTimers()
     tractive = { getLocation: vi.fn().mockResolvedValue(location) }
     openWeatherMap = { getCurrentWeather: vi.fn().mockResolvedValue(current) }
+    createReading = vi.fn().mockResolvedValue({})
     service = new WeatherService(
       tractive as unknown as TractiveApiClient,
       openWeatherMap as unknown as OpenWeatherMapApiClient,
+      { weatherReading: { create: createReading } } as unknown as PrismaService,
       createCache(),
     )
   })
@@ -85,6 +89,47 @@ describe('WeatherService', () => {
       snowMmLastHour: 0,
       sunrise: '2026-12-07T08:00:00.000Z',
       sunset: '2026-12-07T16:00:00.000Z',
+    })
+  })
+
+  it('stores each reading it fetches', async () => {
+    await service.getAtTracker(user, 'ABCDEFGH')
+
+    expect(createReading).toHaveBeenCalledWith({
+      data: {
+        trackerId: 'ABCDEFGH',
+        latitude: 53.349805,
+        longitude: -6.26031,
+        locationTime: new Date('2026-12-07T09:00:00.000Z'),
+        observedAt: new Date('2026-12-07T09:00:00.000Z'),
+        condition: 'Rain',
+        description: 'light rain',
+        icon: '10d',
+        temperatureC: 8.4,
+        feelsLikeC: 5.9,
+        humidityPercent: 87,
+        windSpeedMps: 4.6,
+        windGustMps: 9.3,
+        windDirectionDeg: 230,
+        cloudCoverPercent: 75,
+        rainMmLastHour: 0.4,
+        snowMmLastHour: 0,
+        sunrise: new Date('2026-12-07T08:00:00.000Z'),
+        sunset: new Date('2026-12-07T16:00:00.000Z'),
+      },
+    })
+  })
+
+  it('does not store cached readings again', async () => {
+    await service.getAtTracker(user, 'ABCDEFGH')
+    await service.getAtTracker(user, 'ABCDEFGH')
+    expect(createReading).toHaveBeenCalledTimes(1)
+  })
+
+  it('still returns the weather when storing it fails', async () => {
+    createReading.mockRejectedValue(new Error('connection refused'))
+    await expect(service.getAtTracker(user, 'ABCDEFGH')).resolves.toMatchObject({
+      condition: 'Rain',
     })
   })
 

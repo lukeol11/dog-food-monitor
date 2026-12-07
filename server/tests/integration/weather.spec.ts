@@ -131,6 +131,18 @@ describe('Weather endpoint (integration)', () => {
     expect(getCurrent).toHaveBeenCalledTimes(1)
   })
 
+  it('stores the reading in the database', async () => {
+    prisma.weatherReading.create.mockClear()
+    await request(app.getHttpServer()).get('/trackers/ABCDEFGH/weather').expect(200)
+    expect(prisma.weatherReading.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        trackerId: 'ABCDEFGH',
+        latitude: 53.349805,
+        temperatureC: 8.4,
+      }),
+    })
+  })
+
   it('returns 404 for a tracker not on the account', async () => {
     await request(app.getHttpServer()).get('/trackers/nope/weather').expect(404)
     expect(getCurrent).not.toHaveBeenCalled()
