@@ -7,6 +7,7 @@ import { connectTractiveAccount, registerUser, ApiError } from '@/api/account'
 import { useAccountStore } from '@/stores/account'
 import SetupView from '../views/SetupView.vue'
 
+vi.mock('@/firebase', () => ({ auth: { currentUser: null } }))
 vi.mock('@/composables/useCurrentUser', () => ({
   useCurrentUser: () => ref({ email: 'jane@example.com', displayName: 'Jane Doe' }),
 }))
