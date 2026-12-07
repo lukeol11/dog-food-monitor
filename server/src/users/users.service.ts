@@ -32,6 +32,10 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { firebaseUid: uid } })
   }
 
+  findByEmail(email: string): Promise<User | null> {
+    return this.prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })
+  }
+
   async create(
     identity: FirebaseIdentity,
     data: { name: string; timezone: string },

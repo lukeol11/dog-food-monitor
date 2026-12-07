@@ -5,6 +5,7 @@ words:
   - latlong
   - nvmrc
   - opencontainers
+  - openweathermap
   - rcvd
   - unstub
   - vedba

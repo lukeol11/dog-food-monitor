@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PetList from '@/components/PetList.vue'
 import { useAccountStore } from '@/stores/account'
 
 const account = useAccountStore()
@@ -15,5 +16,6 @@ const account = useAccountStore()
       <dt>Tractive account</dt>
       <dd>{{ account.tractive?.email }}</dd>
     </dl>
+    <PetList />
   </section>
 </template>
