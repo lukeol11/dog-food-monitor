@@ -28,6 +28,7 @@ const LOCAL_DEV_IDENTITY: FirebaseIdentity = {
 export class AuthGuard implements CanActivate {
   private readonly logger = new Logger(AuthGuard.name)
   private readonly enabled: boolean
+  private readonly devEmail: string | undefined
 
   constructor(
     config: ConfigService,
@@ -36,11 +37,14 @@ export class AuthGuard implements CanActivate {
     private readonly users: UsersService,
   ) {
     this.enabled = config.get<string>('AUTH_ENABLED') !== 'false'
+    this.devEmail = config.get<string>('AUTH_DEV_EMAIL') || undefined
     if (!this.enabled) {
       if (config.get<string>('NODE_ENV') === 'production') {
         throw new Error('AUTH_ENABLED=false is not allowed when NODE_ENV=production')
       }
-      this.logger.warn(`AUTH_ENABLED=false: all requests act as ${LOCAL_DEV_IDENTITY.email}`)
+      this.logger.warn(
+        `AUTH_ENABLED=false: all requests act as ${this.devEmail ?? LOCAL_DEV_IDENTITY.email}`,
+      )
     }
   }
 
@@ -49,7 +53,7 @@ export class AuthGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true
 
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>()
-    const identity = this.enabled ? await this.verify(req) : LOCAL_DEV_IDENTITY
+    const identity = this.enabled ? await this.verify(req) : await this.devIdentity()
     const { email } = req.query
     if (
       this.enabled &&
@@ -67,11 +71,26 @@ export class AuthGuard implements CanActivate {
     return true
   }
 
-  private async findUser(identity: FirebaseIdentity): Promise<User | undefined> {
+  private async devIdentity(): Promise<FirebaseIdentity> {
+    const email = this.devEmail
+    if (!email) return LOCAL_DEV_IDENTITY
+    const user = await this.lookUp(email, () => this.users.findByEmail(email))
+    if (!user) return { ...LOCAL_DEV_IDENTITY, email }
+    return { uid: user.firebaseUid, email: user.email, name: user.name ?? undefined }
+  }
+
+  private findUser(identity: FirebaseIdentity): Promise<User | undefined> {
+    return this.lookUp(identity.uid, () => this.users.findByFirebaseUid(identity.uid))
+  }
+
+  private async lookUp(
+    description: string,
+    find: () => Promise<User | null>,
+  ): Promise<User | undefined> {
     try {
-      return (await this.users.findByFirebaseUid(identity.uid)) ?? undefined
+      return (await find()) ?? undefined
     } catch (err) {
-      this.logger.error(`Could not look up user ${identity.uid}: ${String(err)}`)
+      this.logger.error(`Could not look up user ${description}: ${String(err)}`)
       throw new ServiceUnavailableException('Could not load your account, try again shortly')
     }
   }

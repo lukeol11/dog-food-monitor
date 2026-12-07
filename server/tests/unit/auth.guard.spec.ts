@@ -46,6 +46,7 @@ function createContext(
 describe('AuthGuard', () => {
   let verifyIdToken: ReturnType<typeof vi.fn>
   let findByFirebaseUid: ReturnType<typeof vi.fn>
+  let findByEmail: ReturnType<typeof vi.fn>
   let guard: AuthGuard
 
   const createGuard = (env: Record<string, string> = {}) =>
@@ -53,12 +54,13 @@ describe('AuthGuard', () => {
       new ConfigService(env),
       reflector,
       { verifyIdToken } as unknown as FirebaseAuthService,
-      { findByFirebaseUid } as unknown as UsersService,
+      { findByFirebaseUid, findByEmail } as unknown as UsersService,
     )
 
   beforeEach(() => {
     verifyIdToken = vi.fn()
     findByFirebaseUid = vi.fn().mockImplementation((uid) => ({ id: 'db-user', firebaseUid: uid }))
+    findByEmail = vi.fn().mockResolvedValue(null)
     guard = createGuard()
   })
 
@@ -201,6 +203,47 @@ describe('AuthGuard', () => {
       expect(verifyIdToken).not.toHaveBeenCalled()
       expect(findByFirebaseUid).toHaveBeenCalledWith('local-dev')
       expect(req.identity).toMatchObject({ uid: 'local-dev', email: 'dev@localhost' })
+    })
+
+    it('acts as the user with AUTH_DEV_EMAIL when false', async () => {
+      findByEmail.mockResolvedValue({
+        id: 'jane-id',
+        firebaseUid: 'jane-uid',
+        email: 'jane@example.com',
+        name: 'Jane',
+      })
+      const disabled = createGuard({ AUTH_ENABLED: 'false', AUTH_DEV_EMAIL: 'Jane@example.com' })
+      const { context, req } = createContext()
+
+      await expect(disabled.canActivate(context)).resolves.toBe(true)
+      expect(findByEmail).toHaveBeenCalledWith('Jane@example.com')
+      expect(findByFirebaseUid).toHaveBeenCalledWith('jane-uid')
+      expect(req.identity).toEqual({ uid: 'jane-uid', email: 'jane@example.com', name: 'Jane' })
+    })
+
+    it('uses AUTH_DEV_EMAIL for the local developer when no user has it', async () => {
+      const disabled = createGuard({ AUTH_ENABLED: 'false', AUTH_DEV_EMAIL: 'new@example.com' })
+      const { context, req } = createContext()
+
+      await disabled.canActivate(context)
+
+      expect(req.identity).toMatchObject({ uid: 'local-dev', email: 'new@example.com' })
+    })
+
+    it('ignores AUTH_DEV_EMAIL when true', async () => {
+      const enabled = createGuard({ AUTH_ENABLED: 'true', AUTH_DEV_EMAIL: 'jane@example.com' })
+      await expect(enabled.canActivate(createContext().context)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      )
+      expect(findByEmail).not.toHaveBeenCalled()
+    })
+
+    it('returns 503 when the AUTH_DEV_EMAIL lookup fails', async () => {
+      findByEmail.mockRejectedValue(new Error('connection refused'))
+      const disabled = createGuard({ AUTH_ENABLED: 'false', AUTH_DEV_EMAIL: 'jane@example.com' })
+      await expect(disabled.canActivate(createContext().context)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      )
     })
 
     it('refuses to start disabled in production', () => {

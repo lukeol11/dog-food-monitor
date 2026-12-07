@@ -58,6 +58,7 @@ cp server/.env.example server/.env
 | `ENCRYPTION_KEY`           | Encrypts stored Tractive passwords and sessions; see below                                                                                      |
 | `OPEN_WEATHER_MAP_API_KEY` | [OpenWeatherMap](https://openweathermap.org/api) API key for weather at a tracker's location. Optional: without it, weather requests return 503 |
 | `AUTH_ENABLED`             | `true` (default) to require sign-in. `false` is for local development only                                                                      |
+| `AUTH_DEV_EMAIL`           | With `AUTH_ENABLED=false`, every request acts as the user with this email (or a new local user with it). Defaults to `dev@localhost`            |
 
 Generate `ENCRYPTION_KEY` once and keep it safe. Changing or losing it means every user has to reconnect their Tractive account:
 
