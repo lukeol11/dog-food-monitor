@@ -9,6 +9,7 @@ import { PrismaModule } from './prisma/prisma.module.js'
 import { TrackersModule } from './trackers/trackers.module.js'
 import { TractiveAccountModule } from './tractive-account/tractive-account.module.js'
 import { UsersModule } from './users/users.module.js'
+import { WeatherModule } from './weather/weather.module.js'
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { UsersModule } from './users/users.module.js'
     PetsModule,
     TrackersModule,
     TractiveAccountModule,
+    WeatherModule,
     HealthModule,
   ],
   providers: [

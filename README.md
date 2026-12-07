@@ -50,13 +50,14 @@ Defaults: user, password and database `dogfood` on port `5432`. Override them wi
 cp server/.env.example server/.env
 ```
 
-| Variable              | Description                                                                |
-| --------------------- | -------------------------------------------------------------------------- |
-| `DATABASE_URL`        | PostgreSQL connection string                                               |
-| `TRACTIVE_CLIENT_ID`  | Client ID of Tractive's web app (ask the project maintainer)               |
-| `FIREBASE_PROJECT_ID` | Firebase project ID, used to verify sign-in tokens                         |
-| `ENCRYPTION_KEY`      | Encrypts stored Tractive passwords and sessions; see below                 |
-| `AUTH_ENABLED`        | `true` (default) to require sign-in. `false` is for local development only |
+| Variable                   | Description                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | PostgreSQL connection string                                                                                                                    |
+| `TRACTIVE_CLIENT_ID`       | Client ID of Tractive's web app (ask the project maintainer)                                                                                    |
+| `FIREBASE_PROJECT_ID`      | Firebase project ID, used to verify sign-in tokens                                                                                              |
+| `ENCRYPTION_KEY`           | Encrypts stored Tractive passwords and sessions; see below                                                                                      |
+| `OPEN_WEATHER_MAP_API_KEY` | [OpenWeatherMap](https://openweathermap.org/api) API key for weather at a tracker's location. Optional: without it, weather requests return 503 |
+| `AUTH_ENABLED`             | `true` (default) to require sign-in. `false` is for local development only                                                                      |
 
 Generate `ENCRYPTION_KEY` once and keep it safe. Changing or losing it means every user has to reconnect their Tractive account:
 
@@ -116,7 +117,7 @@ docker compose up -d
 | `SERVER_PORT`    | `3000`   | Host port                         |
 | `AUTH_ENABLED`   | `true`   | Can't be `false` in the container |
 
-The other variables match the [server environment](#3-server-environment) table and are required. Migrations aren't run by the container. To build the image from your working copy instead: `docker compose up -d --build`.
+The other variables match the [server environment](#3-server-environment) table and are required, except `OPEN_WEATHER_MAP_API_KEY`. Migrations aren't run by the container. To build the image from your working copy instead: `docker compose up -d --build`.
 
 ## Releases
 
