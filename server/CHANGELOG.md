@@ -2,10 +2,9 @@
 
 ## [0.2.0](https://github.com/lukeol11/dog-food-monitor/compare/server-v0.1.0...server-v0.2.0) (2026-12-07)
 
-
 ### Features
 
-* support multiple users with different tractive accounts ([#5](https://github.com/lukeol11/dog-food-monitor/issues/5)) ([0cb7dc5](https://github.com/lukeol11/dog-food-monitor/commit/0cb7dc55439ce4492a2785d2208f448700fb03d8))
+- support multiple users with different tractive accounts ([#5](https://github.com/lukeol11/dog-food-monitor/issues/5)) ([0cb7dc5](https://github.com/lukeol11/dog-food-monitor/commit/0cb7dc55439ce4492a2785d2208f448700fb03d8))
 
 ## [0.1.0](https://github.com/lukeol11/dog-food-monitor/compare/server-v0.0.1...server-v0.1.0) (2026-12-06)
 
