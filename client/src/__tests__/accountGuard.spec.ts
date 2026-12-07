@@ -15,8 +15,8 @@ vi.mock('@/api/account', () => ({
 const { fetchUser, fetchTractiveAccount } = await import('@/api/account')
 const { accountGuard } = await import('@/router')
 
-const route = (name: string, fullPath: string, requiresAuth = true) =>
-  ({ name, fullPath, meta: { requiresAuth } }) as unknown as RouteLocationNormalized
+const route = (name: string, fullPath: string, requiresAuth = true, query = {}) =>
+  ({ name, fullPath, query, meta: { requiresAuth } }) as unknown as RouteLocationNormalized
 
 const user = {
   id: 'u1',
@@ -84,5 +84,31 @@ describe('accountGuard', () => {
     await accountGuard(route('home', '/'))
 
     expect(fetchUser).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends a signed-in user away from login, honouring ?redirect', async () => {
+    expect(await accountGuard(route('login', '/login', false))).toEqual({ name: 'home' })
+    expect(
+      await accountGuard(route('login', '/login?redirect=/setup', false, { redirect: '/setup' })),
+    ).toBe('/setup')
+  })
+
+  it('records a failed account load and lets the app show it instead of redirecting', async () => {
+    vi.mocked(fetchUser).mockRejectedValue(new Error('Verify your email address before signing in'))
+
+    expect(await accountGuard(route('home', '/'))).toBe(true)
+    expect(useAccountStore().loadError).toBe('Verify your email address before signing in')
+    expect(useAccountStore().loaded).toBe(false)
+  })
+
+  it('retries a failed load on the next navigation', async () => {
+    vi.mocked(fetchUser)
+      .mockRejectedValueOnce(new Error('Server returned 502'))
+      .mockResolvedValue(user)
+    vi.mocked(fetchTractiveAccount).mockResolvedValue(tractive)
+
+    await accountGuard(route('home', '/'))
+    expect(await accountGuard(route('home', '/'))).toBe(true)
+    expect(useAccountStore().loadError).toBeUndefined()
   })
 })

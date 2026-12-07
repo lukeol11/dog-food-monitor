@@ -7,31 +7,14 @@ import {
   type UserDto,
 } from '@/client'
 import { auth } from '@/firebase'
+import { ApiError, unwrap } from './request'
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status?: number,
-  ) {
-    super(message)
-  }
-}
+export { ApiError }
 
 function signedInEmail() {
   const email = auth.currentUser?.email
   if (!email) throw new ApiError('Not signed in', 401)
   return { email }
-}
-
-function unwrap<T>(result: { data?: T; error?: unknown; response?: Response }): T {
-  if (result.data !== undefined) return result.data
-  const { error, response } = result
-  if (error instanceof Error) throw new ApiError(error.message)
-  const message =
-    typeof error === 'object' && error !== null && 'message' in error
-      ? String(error.message)
-      : `Server returned ${response?.status} ${response?.statusText}`
-  throw new ApiError(message, response?.status)
 }
 
 export async function fetchUser(): Promise<UserDto | null> {
