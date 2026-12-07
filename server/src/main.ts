@@ -1,13 +1,12 @@
 import { NestFactory } from '@nestjs/core'
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger'
+import { SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module.js'
+import { createOpenApiDocument } from './swagger.js'
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule)
 
-  const config = new DocumentBuilder().setTitle('Dog Food Monitor').addBearerAuth().build()
-  const documentFactory = () => SwaggerModule.createDocument(app, config)
-  SwaggerModule.setup('api', app, documentFactory)
+  SwaggerModule.setup('api', app, () => createOpenApiDocument(app))
 
   await app.listen(process.env.PORT ?? 3000)
 }

@@ -1,13 +1,23 @@
-import { BadRequestException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { createCache } from 'cache-manager'
+import {
+  TractiveApiClient,
+  toCamelCase,
+} from '../../src/api-clients/tractive/tractive-api-client.service.js'
 import {
   TRACTIVE_APS_URL,
   TRACTIVE_GRAPH_URL,
-  TractiveApiClient,
+  TractiveHttp,
   TractiveLoginBackoffError,
   TractiveLoginBlockedError,
-  toCamelCase,
-} from '../../src/tractive/tractive-api.client.js'
+  TractiveNotFoundError,
+  TractiveValidationError,
+} from '../../src/api-clients/tractive/tractive-http.js'
+import type { TractiveSessionService } from '../../src/api-clients/tractive/tractive-session.service.js'
+import { TractiveSession } from '../../src/api-clients/tractive/tractive-session.js'
+import type { User } from '../../src/generated/prisma/client.js'
+
+const user = { id: 'user-1' } as User
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -21,16 +31,20 @@ const token = (access_token = 'token-1', expiresIn = 3600) => ({
 describe('TractiveApiClient', () => {
   let fetchMock: ReturnType<typeof vi.fn>
   let client: TractiveApiClient
+  let session: TractiveSession
 
   beforeEach(() => {
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     client = new TractiveApiClient(
-      new ConfigService({
-        TRACTIVE_EMAIL: 'me@example.com',
-        TRACTIVE_PASSWORD: 'secret',
-        TRACTIVE_CLIENT_ID: 'test-client-id',
-      }),
+      {
+        forUser: () => Promise.resolve(session),
+      } as unknown as TractiveSessionService,
+      createCache(),
+    )
+    session = new TractiveSession(
+      new TractiveHttp(new ConfigService({ TRACTIVE_CLIENT_ID: 'test-client-id' })),
+      { email: 'me@example.com', password: 'secret' },
     )
   })
 
@@ -41,7 +55,7 @@ describe('TractiveApiClient', () => {
   it('logs in with credentials in the JSON body, not the URL', async () => {
     fetchMock.mockResolvedValueOnce(json(token())).mockResolvedValueOnce(json({ _id: 'ABCDEFGH' }))
 
-    await client.getTracker('ABCDEFGH')
+    await client.getTracker(user, 'ABCDEFGH')
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe(`${TRACTIVE_GRAPH_URL}/auth/token`)
@@ -60,8 +74,8 @@ describe('TractiveApiClient', () => {
       .mockResolvedValueOnce(json([{ _id: 'ABCDEFGH', _type: 'tracker' }]))
       .mockResolvedValueOnce(json({ battery_level: 90 }))
 
-    expect(await client.getTrackerIds()).toEqual(['ABCDEFGH'])
-    await client.getHardware('ABCDEFGH')
+    expect(await client.getTrackerIds(user)).toEqual(['ABCDEFGH'])
+    await client.getHardware(user, 'ABCDEFGH')
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(fetchMock.mock.calls[1][0]).toBe(`${TRACTIVE_GRAPH_URL}/user/user-1/trackers`)
@@ -76,8 +90,8 @@ describe('TractiveApiClient', () => {
       .mockResolvedValueOnce(json(token('new')))
       .mockResolvedValueOnce(json({}))
 
-    await client.getTracker('ABCDEFGH')
-    await client.getTracker('ABCDEFGH')
+    await client.getTracker(user, 'ABCDEFGH')
+    await client.getTracker(user, 'BBBBBBBB')
 
     expect(fetchMock.mock.calls[3][1].headers.Authorization).toBe('Bearer new')
   })
@@ -87,7 +101,11 @@ describe('TractiveApiClient', () => {
       Promise.resolve(url.endsWith('/auth/token') ? json(token()) : json({})),
     )
 
-    await Promise.all([client.getTracker('A'), client.getLocation('A'), client.getHardware('A')])
+    await Promise.all([
+      client.getTracker(user, 'A'),
+      client.getLocation(user, 'A'),
+      client.getHardware(user, 'A'),
+    ])
 
     const logins = fetchMock.mock.calls.filter(([url]) => url.endsWith('/auth/token'))
     expect(logins).toHaveLength(1)
@@ -100,20 +118,30 @@ describe('TractiveApiClient', () => {
       .mockResolvedValueOnce(json(token('fresh')))
       .mockResolvedValueOnce(json({ hw_id: 'ABCDEFGH' }))
 
-    expect(await client.getTracker('ABCDEFGH')).toEqual({ hwId: 'ABCDEFGH' })
+    expect(await client.getTracker(user, 'ABCDEFGH')).toEqual({ hwId: 'ABCDEFGH' })
     expect(fetchMock.mock.calls[3][1].headers.Authorization).toBe('Bearer fresh')
+  })
+
+  it('throws TractiveNotFoundError when Tractive denies access to a resource', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(token()))
+      .mockResolvedValueOnce(json({ code: 8006, message: 'Access denied' }, 403))
+
+    await expect(client.getTracker(user, 'ZZZZZZZZ')).rejects.toThrow(
+      new TractiveNotFoundError('Tracker ZZZZZZZZ not found'),
+    )
   })
 
   it('throws TractiveApiError with the status and Tractive error code', async () => {
     fetchMock
       .mockResolvedValueOnce(json(token()))
-      .mockResolvedValueOnce(json({ code: 8006, message: 'Access denied' }, 403))
+      .mockResolvedValueOnce(json({ code: 1001, message: 'Bad request' }, 400))
 
-    await expect(client.getTracker('ZZZZZZZZ')).rejects.toMatchObject({
+    await expect(client.getTracker(user, 'ABCDEFGH')).rejects.toMatchObject({
       name: 'TractiveApiError',
-      status: 403,
-      code: 8006,
-      message: 'Access denied',
+      status: 400,
+      code: 1001,
+      message: 'Bad request',
     })
   })
 
@@ -122,7 +150,7 @@ describe('TractiveApiClient', () => {
       .mockResolvedValueOnce(json(token()))
       .mockRejectedValueOnce(new TypeError('fetch failed'))
 
-    await expect(client.getTracker('ABCDEFGH')).rejects.toMatchObject({
+    await expect(client.getTracker(user, 'ABCDEFGH')).rejects.toMatchObject({
       name: 'TractiveApiError',
       status: 0,
       message: 'Could not reach Tractive: fetch failed',
@@ -143,8 +171,8 @@ describe('TractiveApiClient', () => {
     ])('stops logging in after %s', async (_, status) => {
       fetchMock.mockResolvedValue(json({ code: 4002, message: 'Invalid credentials' }, status))
 
-      const first = await client.getTracker('ABCDEFGH').catch((e: unknown) => e)
-      const second = await client.getHardware('ABCDEFGH').catch((e: unknown) => e)
+      const first = await client.getTracker(user, 'ABCDEFGH').catch((e: unknown) => e)
+      const second = await client.getHardware(user, 'ABCDEFGH').catch((e: unknown) => e)
 
       expect(first).toBeInstanceOf(TractiveLoginBlockedError)
       expect(second).toBe(first)
@@ -157,9 +185,9 @@ describe('TractiveApiClient', () => {
       fetchMock.mockResolvedValue(json({ code: 4002, message: 'Invalid credentials' }, 401))
 
       const results = await Promise.allSettled([
-        client.getTracker('A'),
-        client.getLocation('A'),
-        client.getHardware('A'),
+        client.getTracker(user, 'A'),
+        client.getLocation(user, 'A'),
+        client.getHardware(user, 'A'),
       ])
 
       expect(results.every((r) => r.status === 'rejected')).toBe(true)
@@ -173,8 +201,12 @@ describe('TractiveApiClient', () => {
         .mockResolvedValueOnce(json(token('new')))
         .mockResolvedValueOnce(json({ code: 8002, message: 'token invalid' }, 403))
 
-      await expect(client.getTracker('ABCDEFGH')).rejects.toBeInstanceOf(TractiveLoginBlockedError)
-      await expect(client.getTracker('ABCDEFGH')).rejects.toBeInstanceOf(TractiveLoginBlockedError)
+      await expect(client.getTracker(user, 'ABCDEFGH')).rejects.toBeInstanceOf(
+        TractiveLoginBlockedError,
+      )
+      await expect(client.getTracker(user, 'ABCDEFGH')).rejects.toBeInstanceOf(
+        TractiveLoginBlockedError,
+      )
       expect(logins()).toHaveLength(2)
       expect(fetchMock).toHaveBeenCalledTimes(4)
     })
@@ -190,9 +222,9 @@ describe('TractiveApiClient', () => {
         return json({ code: 8002, message: 'token invalid' }, 403)
       })
 
-      await client.getTracker('A')
+      await client.getTracker(user, 'A')
       t1Revoked = true
-      await Promise.all([client.getTracker('A'), client.getLocation('A')])
+      await Promise.all([client.getTracker(user, 'A'), client.getLocation(user, 'A')])
 
       expect(logins()).toHaveLength(2)
     })
@@ -204,17 +236,17 @@ describe('TractiveApiClient', () => {
       vi.useFakeTimers({ now: new Date('2026-12-05T00:00:00Z') })
       fetchMock.mockImplementation(failure)
 
-      const first = await client.getTracker('A').catch((e: unknown) => e)
+      const first = await client.getTracker(user, 'A').catch((e: unknown) => e)
       expect(first).toBeInstanceOf(TractiveLoginBackoffError)
       expect((first as TractiveLoginBackoffError).retryAt.toISOString()).toBe(
         '2026-12-05T00:00:30.000Z',
       )
 
-      await expect(client.getTracker('A')).rejects.toBeInstanceOf(TractiveLoginBackoffError)
+      await expect(client.getTracker(user, 'A')).rejects.toBeInstanceOf(TractiveLoginBackoffError)
       expect(logins()).toHaveLength(1)
 
       vi.advanceTimersByTime(30_000)
-      const second = await client.getTracker('A').catch((e: unknown) => e)
+      const second = await client.getTracker(user, 'A').catch((e: unknown) => e)
       expect(logins()).toHaveLength(2)
       expect((second as TractiveLoginBackoffError).retryAt.toISOString()).toBe(
         '2026-12-05T00:01:30.000Z',
@@ -228,7 +260,7 @@ describe('TractiveApiClient', () => {
       const pausesInSeconds: number[] = []
       for (let i = 0; i < 9; i++) {
         const error = (await client
-          .getTracker('A')
+          .getTracker(user, 'A')
           .catch((e: unknown) => e)) as TractiveLoginBackoffError
         pausesInSeconds.push((error.retryAt.getTime() - Date.now()) / 1000)
         vi.setSystemTime(error.retryAt)
@@ -245,7 +277,7 @@ describe('TractiveApiClient', () => {
       )
 
       const error = (await client
-        .getTracker('A')
+        .getTracker(user, 'A')
         .catch((e: unknown) => e)) as TractiveLoginBackoffError
 
       expect(error).toBeInstanceOf(TractiveLoginBackoffError)
@@ -260,14 +292,78 @@ describe('TractiveApiClient', () => {
         .mockResolvedValueOnce(json({}))
         .mockRejectedValueOnce(new TypeError('fetch failed'))
 
-      await client.getTracker('A').catch(() => {})
+      await client.getTracker(user, 'A').catch(() => {})
       vi.advanceTimersByTime(30_000)
-      await client.getTracker('A')
+      await client.getTracker(user, 'A')
       const error = (await client
-        .getTracker('A')
+        .getTracker(user, 'B')
         .catch((e: unknown) => e)) as TractiveLoginBackoffError
 
       expect(error.retryAt.getTime() - Date.now()).toBe(30_000)
+    })
+  })
+
+  describe('caching', () => {
+    const dataRequests = () =>
+      fetchMock.mock.calls.filter(([url]) => !(url as string).endsWith('/auth/token'))
+
+    beforeEach(() => {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.endsWith('/auth/token') ? json(token()) : json({ _id: 'x', hw_id: 'x' }),
+        ),
+      )
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('serves a repeated request from the cache', async () => {
+      const first = await client.getTracker(user, 'ABCDEFGH')
+      const second = await client.getTracker(user, 'ABCDEFGH')
+
+      expect(second).toEqual(first)
+      expect(dataRequests()).toHaveLength(1)
+    })
+
+    it('does not share cached data between users or Tractive accounts', async () => {
+      await client.getTracker(user, 'ABCDEFGH')
+      await client.getTracker({ ...user, id: 'user-2' } as User, 'ABCDEFGH')
+      session = new TractiveSession(
+        new TractiveHttp(new ConfigService({ TRACTIVE_CLIENT_ID: 'test-client-id' })),
+        { email: 'other@example.com', password: 'secret' },
+      )
+      await client.getTracker(user, 'ABCDEFGH')
+
+      expect(dataRequests()).toHaveLength(3)
+    })
+
+    it('does not cache failures', async () => {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url.endsWith('/auth/token') ? json(token()) : json({}, 500)),
+      )
+      await expect(client.getTracker(user, 'ABCDEFGH')).rejects.toBeDefined()
+
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url.endsWith('/auth/token') ? json(token()) : json({ _id: 'x' })),
+      )
+      await client.getTracker(user, 'ABCDEFGH')
+
+      expect(dataRequests()).toHaveLength(2)
+    })
+
+    it('fetches the location again once its 5 second cache expires', async () => {
+      vi.useFakeTimers({ now: new Date('2026-12-05T00:00:00Z'), toFake: ['Date'] })
+
+      await client.getLocation(user, 'ABCDEFGH')
+      vi.setSystemTime(new Date('2026-12-05T00:00:04Z'))
+      await client.getLocation(user, 'ABCDEFGH')
+      expect(dataRequests()).toHaveLength(1)
+
+      vi.setSystemTime(new Date('2026-12-05T00:00:06Z'))
+      await client.getLocation(user, 'ABCDEFGH')
+      expect(dataRequests()).toHaveLength(2)
     })
   })
 
@@ -276,8 +372,13 @@ describe('TractiveApiClient', () => {
       Promise.resolve(url.endsWith('/auth/token') ? json(token()) : json([])),
     )
 
-    await client.getPositionHistory('ABCDEFGH', '2026-12-05T00:00:00Z', '2026-12-05T12:00:00Z')
-    await client.getHealthOverview('pet-1')
+    await client.getPositionHistory(
+      user,
+      'ABCDEFGH',
+      '2026-12-05T00:00:00Z',
+      '2026-12-05T12:00:00Z',
+    )
+    await client.getHealthOverview(user, 'pet-1')
 
     const urls = fetchMock.mock.calls.map(([url]) => url)
     expect(urls).toContain(
@@ -301,7 +402,7 @@ describe('TractiveApiClient', () => {
       ['a plain date', '2026-12-06', 1796515200],
       ['milliseconds (floored)', '2026-12-05T12:00:00.500Z', 1796472000],
     ])('converts ISO with %s to unix seconds', async (_, iso, unix) => {
-      await client.getPositionHistory('ABCDEFGH', iso, '2026-12-31')
+      await client.getPositionHistory(user, 'ABCDEFGH', iso, '2026-12-31')
       expect(queryOf().get('time_from')).toBe(String(unix))
     })
 
@@ -310,22 +411,27 @@ describe('TractiveApiClient', () => {
       ['unix seconds', '1796515200'],
       ['non-ISO text', 'yesterday'],
       ['an invalid month', '2026-13-01T00:00:00Z'],
-    ])('rejects %s with a 400 before calling Tractive', (_, from) => {
-      expect(() => client.getPositionHistory('ABCDEFGH', from as string, '2026-12-31')).toThrow(
-        new BadRequestException('"from" must be an ISO 8601 timestamp, e.g. 2026-12-05T09:00:00Z'),
+    ])('rejects %s before calling Tractive', async (_, from) => {
+      await expect(
+        client.getPositionHistory(user, 'ABCDEFGH', from as string, '2026-12-31'),
+      ).rejects.toThrow(
+        new TractiveValidationError(
+          '"from" must be an ISO 8601 timestamp, e.g. 2026-12-05T09:00:00Z',
+        ),
       )
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
-    it('rejects "from" not before "to" with a 400', () => {
-      expect(() =>
-        client.getPositionHistory('ABCDEFGH', '2026-12-05T12:00:00Z', '2026-12-05T12:00:00Z'),
-      ).toThrow(new BadRequestException('"from" must be before "to"'))
+    it('rejects "from" not before "to"', async () => {
+      await expect(
+        client.getPositionHistory(user, 'ABCDEFGH', '2026-12-05T12:00:00Z', '2026-12-05T12:00:00Z'),
+      ).rejects.toThrow(new TractiveValidationError('"from" must be before "to"'))
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
     it('compares instants, not strings, for the "from before to" check', async () => {
       await client.getPositionHistory(
+        user,
         'ABCDEFGH',
         '2026-12-05T13:00:00+02:00',
         '2026-12-05T12:00:00Z',
@@ -347,7 +453,7 @@ describe('TractiveApiClient', () => {
         }),
       )
 
-      expect(await client.getPet('pet-1')).toEqual({
+      expect(await client.getPet(user, 'pet-1')).toEqual({
         hwId: 'ABCDEFGH',
         details: { name: 'Rex', activitySettings: { dailyGoal: 1 } },
         list: [{ a: 1 }],
@@ -364,7 +470,7 @@ describe('TractiveApiClient', () => {
         ]),
       )
 
-      const history = await client.getPositionHistory('ABCDEFGH', '2026-12-05', '2026-12-06')
+      const history = await client.getPositionHistory(user, 'ABCDEFGH', '2026-12-05', '2026-12-06')
 
       expect(history).toEqual([
         [
@@ -387,7 +493,7 @@ describe('TractiveApiClient', () => {
         }),
       )
 
-      expect(await client.getLocation('ABCDEFGH')).toEqual({
+      expect(await client.getLocation(user, 'ABCDEFGH')).toEqual({
         time: '2026-12-05T00:00:00.000Z',
         timeRcvd: '2026-12-05T00:00:15.000Z',
         prioritizedZoneLastSeenAt: '2026-12-05T00:00:00.000Z',
@@ -404,8 +510,8 @@ describe('TractiveApiClient', () => {
         .mockResolvedValueOnce(json([{ _id: 'ABCDEFGH', _type: 'tracker' }]))
         .mockResolvedValueOnce(json([{ _id: 'pet-1', _type: 'trackable_object' }]))
 
-      expect(await client.getTrackerIds()).toEqual(['ABCDEFGH'])
-      expect(await client.getPetIds()).toEqual(['pet-1'])
+      expect(await client.getTrackerIds(user)).toEqual(['ABCDEFGH'])
+      expect(await client.getPetIds(user)).toEqual(['pet-1'])
     })
 
     it('converts snake_case keys to camelCase at any depth, leaving values alone', async () => {
@@ -419,7 +525,7 @@ describe('TractiveApiClient', () => {
         }),
       )
 
-      expect(await client.getPet('pet-1')).toEqual({
+      expect(await client.getPet(user, 'pet-1')).toEqual({
         powerSavingZoneId: 'zone_1',
         capabilities: ['LT_BLE', 'WIFI_ZONE'],
         details: { petType: 'DOG', activitySettings: { dailyActiveMinutesGoal: 60 } },
@@ -442,7 +548,7 @@ describe('TractiveApiClient', () => {
   it('escapes IDs so they cannot change the request path', async () => {
     fetchMock.mockResolvedValueOnce(json(token())).mockResolvedValueOnce(json({}))
 
-    await client.getTracker('../user/someone-else')
+    await client.getTracker(user, '../user/someone-else')
 
     expect(fetchMock.mock.calls[1][0]).toBe(
       `${TRACTIVE_GRAPH_URL}/tracker/..%2Fuser%2Fsomeone-else`,

@@ -29,6 +29,26 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - name: Check out repository
+        if: steps.release-pr.outputs.prs_created == 'true'
+        uses: actions/checkout@v4
+
+      - name: Format changelogs
+        if: steps.release-pr.outputs.prs_created == 'true'
+        env:
+          PR_JSON: ${{ steps.release-pr.outputs.pr }}
+        run: |
+          BRANCH=$(jq -r '.headBranchName' <<< "$PR_JSON")
+          git fetch --depth=1 origin "$BRANCH"
+          git checkout -B "$BRANCH" FETCH_HEAD
+          PRETTIER_VERSION=$(jq -r '.packages["node_modules/prettier"].version' package-lock.json)
+          npx --yes "prettier@$PRETTIER_VERSION" --write --ignore-unknown '**/CHANGELOG.md'
+          if git diff --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'chore: format changelogs'
+          git push origin "$BRANCH"
+
       - name: Merge release PR
         if: steps.release-pr.outputs.prs_created == 'true'
         env:

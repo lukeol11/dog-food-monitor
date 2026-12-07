@@ -1,17 +1,24 @@
-import { Module, ValidationPipe } from '@nestjs/common'
+import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { APP_PIPE } from '@nestjs/core'
 import { AuthModule } from './auth/auth.module.js'
 import { HealthModule } from './health/health.module.js'
+import { RequestLoggerMiddleware } from './logging/request-logger.middleware.js'
+import { PetsModule } from './pets/pets.module.js'
 import { PrismaModule } from './prisma/prisma.module.js'
-import { TractiveModule } from './tractive/tractive.module.js'
+import { TrackersModule } from './trackers/trackers.module.js'
+import { TractiveAccountModule } from './tractive-account/tractive-account.module.js'
+import { UsersModule } from './users/users.module.js'
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthModule,
     PrismaModule,
-    TractiveModule,
+    UsersModule,
+    PetsModule,
+    TrackersModule,
+    TractiveAccountModule,
     HealthModule,
   ],
   providers: [
@@ -25,4 +32,8 @@ import { TractiveModule } from './tractive/tractive.module.js'
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestLoggerMiddleware).forRoutes('{*path}')
+  }
+}

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { client } from '@/client/client.gen'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import App from '../App.vue'
 import router from '../router'
 
@@ -12,6 +13,7 @@ vi.mock('firebase/auth', () => ({
 
 describe('App', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     client.setConfig({ baseUrl: 'http://localhost/api' })
   })
 
@@ -19,16 +21,15 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens the health page by default', async () => {
+  it('sends a signed-out visitor to the login page', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed')))
-
     await router.push('/')
     await router.isReady()
     const wrapper = mount(App, { global: { plugins: [router] } })
     await flushPromises()
 
-    expect(router.currentRoute.value.path).toBe('/health')
-    expect(wrapper.find('h1').text()).toBe('Health')
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe('/')
     expect(wrapper.find('nav').text()).toContain('Sign in')
   })
 })
