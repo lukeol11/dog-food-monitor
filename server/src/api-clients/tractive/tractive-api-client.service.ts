@@ -14,6 +14,7 @@ import {
   TRACTIVE_GRAPH_URL,
   TractiveApiError,
   TractiveErrorCode,
+  type TractiveImage,
   TractiveLoginBackoffError,
   TractiveLoginBlockedError,
   TractiveNotFoundError,
@@ -40,7 +41,24 @@ const CACHE_TTL = {
   hardware: MINUTE,
   positions: 5 * MINUTE,
   health: 5 * MINUTE,
+  image: 10 * MINUTE,
 } as const
+
+const PET_IMAGE_SIZE = 128
+
+export const TrackerControl = { light: 'light', buzzer: 'buzzer' } as const
+export type TrackerControl = (typeof TrackerControl)[keyof typeof TrackerControl]
+
+const TRACKER_COMMANDS = {
+  light: { path: 'led_control', capability: 'LED' },
+  buzzer: { path: 'buzzer_control', capability: 'BUZZER' },
+} satisfies Record<TrackerControl, { path: string; capability: string }>
+
+interface RequestOptions {
+  notFound: string
+  ttl: number
+  fresh?: boolean
+}
 
 interface ObjectRef {
   _id: string
@@ -56,6 +74,7 @@ export interface TractivePet {
     birthday: string | null
     weight: number | null
     neutered: boolean | null
+    profilePictureId?: string | null
     activitySettings?: {
       dailyActiveMinutesGoal: number | null
     }
@@ -118,6 +137,22 @@ export class TractiveApiClient {
     )
   }
 
+  async setControl(
+    user: User,
+    trackerId: string,
+    control: TrackerControl,
+    on: boolean,
+  ): Promise<void> {
+    const { path, capability } = TRACKER_COMMANDS[control]
+    const tracker = await this.getTracker(user, trackerId)
+    if (!tracker.capabilities?.includes(capability)) {
+      throw new TractiveValidationError(`Tracker ${trackerId} has no ${control}`)
+    }
+    const session = await this.sessions.forUser(user)
+    const url = `${TRACTIVE_GRAPH_URL}/tracker/${encodeURIComponent(trackerId)}/command/${path}/${on ? 'on' : 'off'}`
+    await withNotFound(`Tracker ${trackerId} not found`, () => session.get<unknown>(url))
+  }
+
   getPetIds(user: User): Promise<string[]> {
     return this.getIds(user, 'trackable_objects')
   }
@@ -129,10 +164,28 @@ export class TractiveApiClient {
     })
   }
 
-  getHealthOverview(user: User, petId: string): Promise<HealthOverviewDto> {
+  async getPetImage(user: User, petId: string): Promise<TractiveImage> {
+    const pictureId = (await this.getPet(user, petId)).details.profilePictureId
+    if (!pictureId) throw new TractiveNotFoundError(`Pet ${petId} has no picture`)
+    const size = `${PET_IMAGE_SIZE}_${PET_IMAGE_SIZE}_1`
+    const url = `${TRACTIVE_GRAPH_URL}/media/resource/${encodeURIComponent(pictureId)}.${size}.jpg`
+    return this.request(
+      user,
+      url,
+      { notFound: `Pet ${petId} has no picture`, ttl: CACHE_TTL.image },
+      (session) => session.getImage(url),
+    )
+  }
+
+  getHealthOverview(
+    user: User,
+    petId: string,
+    { fresh = false }: { fresh?: boolean } = {},
+  ): Promise<HealthOverviewDto> {
     return this.get(user, `${TRACTIVE_APS_URL}/pet/${encodeURIComponent(petId)}/health/overview`, {
       notFound: `Pet ${petId} not found`,
       ttl: CACHE_TTL.health,
+      fresh,
     })
   }
 
@@ -145,27 +198,28 @@ export class TractiveApiClient {
     })
   }
 
-  private get<T>(
+  private get<T>(user: User, url: string, options: RequestOptions): Promise<T> {
+    return this.request(
+      user,
+      url,
+      options,
+      async (session) => normalize(await session.get<unknown>(url)) as T,
+    )
+  }
+
+  private request<T>(
     user: User,
     url: string,
-    { notFound, ttl }: { notFound: string; ttl: number },
+    { notFound, ttl, fresh }: RequestOptions,
+    load: (session: TractiveSession) => Promise<T>,
   ): Promise<T> {
-    return this.cached(user, url, ttl, async (session) => {
-      try {
-        return normalize(await session.get<unknown>(url)) as T
-      } catch (err) {
-        if (
-          err instanceof TractiveApiError &&
-          !(err instanceof TractiveLoginBlockedError) &&
-          !(err instanceof TractiveLoginBackoffError) &&
-          err.status === 403 &&
-          err.code !== TractiveErrorCode.TOKEN_INVALID
-        ) {
-          throw new TractiveNotFoundError(notFound)
-        }
-        throw err
-      }
-    })
+    return this.cached(
+      user,
+      url,
+      ttl,
+      (session) => withNotFound(notFound, () => load(session)),
+      fresh,
+    )
   }
 
   private async cached<T>(
@@ -173,9 +227,31 @@ export class TractiveApiClient {
     key: string,
     ttl: number,
     load: (session: TractiveSession) => Promise<T>,
+    fresh = false,
   ): Promise<T> {
     const session = await this.sessions.forUser(user)
-    return this.cache.wrap(`tractive:${user.id}:${session.email}:${key}`, () => load(session), ttl)
+    const cacheKey = `tractive:${user.id}:${session.email}:${key}`
+    if (!fresh) return this.cache.wrap(cacheKey, () => load(session), ttl)
+    const value = await load(session)
+    await this.cache.set(cacheKey, value, ttl)
+    return value
+  }
+}
+
+async function withNotFound<T>(notFound: string, load: () => Promise<T>): Promise<T> {
+  try {
+    return await load()
+  } catch (err) {
+    if (
+      err instanceof TractiveApiError &&
+      !(err instanceof TractiveLoginBlockedError) &&
+      !(err instanceof TractiveLoginBackoffError) &&
+      err.status === 403 &&
+      err.code !== TractiveErrorCode.TOKEN_INVALID
+    ) {
+      throw new TractiveNotFoundError(notFound)
+    }
+    throw err
   }
 }
 

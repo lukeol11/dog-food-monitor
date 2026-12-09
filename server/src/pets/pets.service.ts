@@ -3,6 +3,7 @@ import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common'
 import type { Cache } from 'cache-manager'
 import dayjs from 'dayjs'
 import type { HealthOverviewDto } from '../api-clients/tractive/dto/health-overview.dto.js'
+import type { TractiveImage } from '../api-clients/tractive/tractive-http.js'
 import {
   TractiveApiClient,
   type TractivePet,
@@ -38,6 +39,14 @@ export class PetsService {
 
   async get(user: User, id: string): Promise<PetDto> {
     return toPetDto(id, await this.tractive.getPet(user, id))
+  }
+
+  getImage(user: User, id: string): Promise<TractiveImage> {
+    return this.tractive.getPetImage(user, id)
+  }
+
+  async syncHealth(user: User, id: string): Promise<void> {
+    await this.healthSync.syncPet(user, id, dayjs(), { fresh: true })
   }
 
   getHealth(user: User, id: string): Promise<HealthOverviewDto> {

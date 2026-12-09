@@ -115,6 +115,81 @@ describe('Trackers endpoints (integration)', () => {
       .expect({ batteryLevel: 87, batteryState: 'REGULAR', time: '2026-12-05T00:00:00.000Z' })
   })
 
+  const trackerWith = (capabilities: string[]) => ({
+    body: { _id: 'ABCDEFGH', hw_id: 'ABCDEFGH', capabilities },
+  })
+
+  it.each([
+    ['light', 'led_control'],
+    ['buzzer', 'buzzer_control'],
+  ])('PUT /trackers/:id/%s sends the %s command to Tractive', async (path, command) => {
+    routes['/tracker/ABCDEFGH'] = trackerWith(['LED', 'BUZZER'])
+    routes[`/tracker/ABCDEFGH/command/${command}/on`] = { body: { pending: true } }
+    routes[`/tracker/ABCDEFGH/command/${command}/off`] = { body: { pending: true } }
+
+    await request(app.getHttpServer())
+      .put(`/trackers/ABCDEFGH/${path}`)
+      .send({ on: true })
+      .expect(204)
+    await request(app.getHttpServer())
+      .put(`/trackers/ABCDEFGH/${path}`)
+      .send({ on: false })
+      .expect(204)
+
+    expect(tractiveRequests().filter((url) => url.includes('/command/'))).toEqual([
+      `https://graph.tractive.com/4/tracker/ABCDEFGH/command/${command}/on`,
+      `https://graph.tractive.com/4/tracker/ABCDEFGH/command/${command}/off`,
+    ])
+  })
+
+  it('PUT /trackers/:id/light sends the command every time, without caching', async () => {
+    routes['/tracker/ABCDEFGH'] = trackerWith(['LED'])
+    routes['/tracker/ABCDEFGH/command/led_control/on'] = { body: { pending: true } }
+    await request(app.getHttpServer()).put('/trackers/ABCDEFGH/light').send({ on: true })
+    await request(app.getHttpServer()).put('/trackers/ABCDEFGH/light').send({ on: true })
+    expect(tractiveRequests().filter((url) => url.includes('/command/'))).toHaveLength(2)
+  })
+
+  it.each([
+    ['light', 'BUZZER', 'Tracker ABCDEFGH has no light'],
+    ['buzzer', 'LED', 'Tracker ABCDEFGH has no buzzer'],
+  ])(
+    'PUT /trackers/:id/%s returns 400 without sending a command when the tracker lacks it',
+    async (path, otherCapability, message) => {
+      routes['/tracker/ABCDEFGH'] = trackerWith([otherCapability])
+      const res = await request(app.getHttpServer())
+        .put(`/trackers/ABCDEFGH/${path}`)
+        .send({ on: true })
+        .expect(400)
+      expect(res.body.message).toBe(message)
+      expect(tractiveRequests().some((url) => url.includes('/command/'))).toBe(false)
+    },
+  )
+
+  it('PUT /trackers/:id/:control rejects an unknown control', async () => {
+    await request(app.getHttpServer())
+      .put('/trackers/ABCDEFGH/siren')
+      .send({ on: true })
+      .expect(400)
+    expect(tractiveRequests()).toEqual([])
+  })
+
+  it('PUT /trackers/:id/light rejects a body without a boolean "on"', async () => {
+    await request(app.getHttpServer())
+      .put('/trackers/ABCDEFGH/light')
+      .send({ on: 'yes' })
+      .expect(400)
+    expect(tractiveRequests()).toEqual([])
+  })
+
+  it('PUT /trackers/:id/buzzer returns 404 for a tracker not on the account', async () => {
+    const res = await request(app.getHttpServer())
+      .put('/trackers/ZZZZZZZZ/buzzer')
+      .send({ on: true })
+      .expect(404)
+    expect(res.body.message).toBe('Tracker ZZZZZZZZ not found')
+  })
+
   it('GET /trackers/:id/location returns the latest position', async () => {
     routes['/device_pos_report/ABCDEFGH'] = {
       body: { latlong: [53.3, -6.2], time: 1796428800 },
@@ -123,6 +198,47 @@ describe('Trackers endpoints (integration)', () => {
       .get('/trackers/ABCDEFGH/location')
       .expect(200)
       .expect({ latlong: [53.3, -6.2], time: '2026-12-05T00:00:00.000Z' })
+  })
+
+  it('POST /trackers/:id/location/sync saves the positions Tractive returns', async () => {
+    routes['/tracker/ABCDEFGH'] = { body: { _id: 'ABCDEFGH', hw_id: 'ABCDEFGH' } }
+    routes['/tracker/ABCDEFGH/positions'] = {
+      body: [
+        [
+          {
+            time: 1796428800,
+            latlong: [53.3, -6.2],
+            alt: 60,
+            speed: null,
+            course: null,
+            pos_uncertainty: 30,
+            sensor_used: 'GPS',
+          },
+        ],
+      ],
+    }
+
+    await request(app.getHttpServer()).post('/trackers/ABCDEFGH/location/sync').expect(204)
+
+    expect(prisma.trackerPosition.createMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: [
+          expect.objectContaining({
+            trackerId: 'ABCDEFGH',
+            time: new Date('2026-12-05T00:00:00Z'),
+            latitude: 53.3,
+            longitude: -6.2,
+          }),
+        ],
+      }),
+    )
+  })
+
+  it('POST /trackers/:id/location/sync returns 404 for a tracker not on the account', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/trackers/ZZZZZZZZ/location/sync')
+      .expect(404)
+    expect(res.body.message).toBe('Tracker ZZZZZZZZ not found')
   })
 
   it('GET /trackers/:id/location/history asks Tractive when nothing is saved', async () => {
