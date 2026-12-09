@@ -1,20 +1,31 @@
 <script setup lang="ts">
-import { CircleMarker, LatLngBounds, Map, Polyline, TileLayer, type LatLngTuple } from 'leaflet'
+import {
+  CircleMarker,
+  DivIcon,
+  LatLngBounds,
+  Map,
+  Marker,
+  Polyline,
+  TileLayer,
+  type LatLngTuple,
+} from 'leaflet'
 import 'leaflet/styles.css'
 import dayjs from 'dayjs'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { fetchLocationHistory } from '@/api/pets'
+import { fetchLocationHistory, fetchPetImageUrl } from '@/api/pets'
 import type { PositionDto } from '@/client'
 
-const props = defineProps<{ trackerId: string }>()
+const props = defineProps<{ trackerId: string; petId: string; petName: string }>()
 
 const OLDEST: RGB = [158, 197, 244]
 const NEWEST: RGB = [13, 58, 117]
 const SURFACE = '#ffffff'
+const PET_MARKER_SIZE = 40
 
 type RGB = [number, number, number]
 
 const segments = ref<PositionDto[][]>()
+const petImageUrl = ref<string | null>(null)
 const error = ref<string>()
 const container = ref<HTMLElement>()
 let map: Map | undefined
@@ -34,6 +45,38 @@ const gradient = `linear-gradient(to right, ${toHex(OLDEST)}, ${toHex(NEWEST)})`
 function ageFraction(position: PositionDto, first: PositionDto, last: PositionDto): number {
   const span = dayjs(last.time).diff(first.time)
   return span > 0 ? dayjs(position.time).diff(first.time) / span : 1
+}
+
+function latestMarker(position: PositionDto) {
+  if (!petImageUrl.value) {
+    return new CircleMarker(toLatLng(position), {
+      radius: 7,
+      color: SURFACE,
+      weight: 2,
+      fillColor: toHex(NEWEST),
+      fillOpacity: 1,
+    })
+  }
+  const image = document.createElement('img')
+  image.src = petImageUrl.value
+  image.alt = props.petName
+  Object.assign(image.style, {
+    boxSizing: 'border-box',
+    width: '100%',
+    height: '100%',
+    border: `2px solid ${SURFACE}`,
+    borderRadius: '50%',
+    objectFit: 'cover',
+    boxShadow: '0 1px 4px rgb(0 0 0 / 40%)',
+  })
+  return new Marker(toLatLng(position), {
+    icon: new DivIcon({
+      html: image,
+      className: 'pet-marker',
+      iconSize: [PET_MARKER_SIZE, PET_MARKER_SIZE],
+      iconAnchor: [PET_MARKER_SIZE / 2, PET_MARKER_SIZE / 2],
+    }),
+  })
 }
 
 function draw(element: HTMLElement) {
@@ -67,13 +110,7 @@ function draw(element: HTMLElement) {
   })
     .bindTooltip(`Start · ${timeLabel(first)}`)
     .addTo(map)
-  new CircleMarker(toLatLng(last), {
-    radius: 7,
-    color: SURFACE,
-    weight: 2,
-    fillColor: toHex(NEWEST),
-    fillOpacity: 1,
-  })
+  latestMarker(last)
     .bindTooltip(`Latest · ${timeLabel(last)}`)
     .addTo(map)
 
@@ -82,7 +119,10 @@ function draw(element: HTMLElement) {
 
 onMounted(async () => {
   try {
-    segments.value = await fetchLocationHistory(props.trackerId)
+    ;[segments.value, petImageUrl.value] = await Promise.all([
+      fetchLocationHistory(props.trackerId),
+      fetchPetImageUrl(props.petId),
+    ])
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
     return
@@ -91,7 +131,10 @@ onMounted(async () => {
   if (container.value && positions.value.length) draw(container.value)
 })
 
-onBeforeUnmount(() => map?.remove())
+onBeforeUnmount(() => {
+  map?.remove()
+  if (petImageUrl.value) URL.revokeObjectURL(petImageUrl.value)
+})
 </script>
 
 <template>

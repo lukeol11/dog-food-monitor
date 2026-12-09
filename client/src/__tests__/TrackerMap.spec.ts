@@ -29,6 +29,8 @@ const leaflet = vi.hoisted(() => {
     TileLayer: layer(),
     Polyline: layer(),
     CircleMarker: layer(),
+    Marker: layer(),
+    DivIcon: vi.fn<(...args: unknown[]) => void>(function () {}),
     LatLngBounds: vi.fn<(...args: unknown[]) => void>(function () {}),
   }
 })
@@ -49,19 +51,35 @@ const position = (time: string, latlong: [number, number]) => ({
   sensorUsed: 'GPS',
 })
 
-async function mountMap(response: Response) {
-  const fetchMock = vi.fn<(request: Request) => Promise<Response>>(() => Promise.resolve(response))
+const petImage = () => new Response(new Blob(['png'], { type: 'image/png' }))
+
+async function mountMap(
+  history: Response,
+  image = json({ message: 'Pet p1 has no picture' }, 404),
+) {
+  const fetchMock = vi.fn<(request: Request) => Promise<Response>>((request) =>
+    Promise.resolve(new URL(request.url).pathname === '/api/pets/p1/image' ? image : history),
+  )
   vi.stubGlobal('fetch', fetchMock)
-  const wrapper = mount(TrackerMap, { props: { trackerId: 'TRACKER1' }, attachTo: document.body })
+  const wrapper = mount(TrackerMap, {
+    props: { trackerId: 'TRACKER1', petId: 'p1', petName: 'Rex' },
+    attachTo: document.body,
+  })
   await flushPromises()
   return { wrapper, fetchMock }
 }
+
+const revokeObjectURL = vi.fn<(url: string) => void>()
 
 describe('TrackerMap', () => {
   beforeEach(() => {
     client.setConfig({ baseUrl: 'http://localhost/api' })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-09T12:00:00Z'))
+    Object.assign(URL, {
+      createObjectURL: vi.fn<(blob: Blob) => string>(() => 'blob:pet-image'),
+      revokeObjectURL,
+    })
   })
 
   afterEach(() => {
@@ -73,7 +91,8 @@ describe('TrackerMap', () => {
   it('requests the last 24 hours of locations', async () => {
     const { fetchMock } = await mountMap(json([]))
 
-    const url = new URL(fetchMock.mock.calls[0]![0].url)
+    const request = fetchMock.mock.calls.find(([{ url }]) => url.includes('/location/history'))!
+    const url = new URL(request[0].url)
     expect(url.pathname).toBe('/api/trackers/TRACKER1/location/history')
     expect(url.searchParams.get('from')).toBe('2026-12-08T12:00:00.000Z')
     expect(url.searchParams.get('to')).toBe('2026-12-09T12:00:00.000Z')
@@ -120,6 +139,27 @@ describe('TrackerMap', () => {
     )
     expect(colors).toEqual(['#5680b5', '#0d3a75'])
     wrapper.unmount()
+  })
+
+  it('shows the pet’s picture as the latest-location marker', async () => {
+    const { wrapper } = await mountMap(
+      json([
+        [
+          position('2026-12-09T08:00:00.000Z', [53.34, -6.26]),
+          position('2026-12-09T11:30:00.000Z', [53.36, -6.24]),
+        ],
+      ]),
+      petImage(),
+    )
+
+    expect(leaflet.CircleMarker.mock.calls.map(([point]) => point)).toEqual([[53.34, -6.26]])
+    expect(leaflet.Marker.mock.calls[0]![0]).toEqual([53.36, -6.24])
+    const { html } = leaflet.DivIcon.mock.calls[0]![0] as { html: HTMLImageElement }
+    expect(html.src).toBe('blob:pet-image')
+    expect(html.alt).toBe('Rex')
+
+    wrapper.unmount()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:pet-image')
   })
 
   it('removes the map when unmounted', async () => {

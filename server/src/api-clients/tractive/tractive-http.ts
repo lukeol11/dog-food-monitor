@@ -59,6 +59,11 @@ export interface TractiveCredentials {
   password: string
 }
 
+export interface TractiveImage {
+  contentType: string
+  data: Buffer
+}
+
 export interface TractiveToken {
   userId: string
   accessToken: string
@@ -89,11 +94,24 @@ export class TractiveHttp {
   }
 
   async get<T>(url: string, accessToken: string): Promise<T> {
+    const res = await this.authorizedFetch(url, accessToken)
+    return (await res.json()) as T
+  }
+
+  async getImage(url: string, accessToken: string): Promise<TractiveImage> {
+    const res = await this.authorizedFetch(url, accessToken)
+    return {
+      contentType: res.headers.get('content-type') ?? 'image/jpeg',
+      data: Buffer.from(await res.arrayBuffer()),
+    }
+  }
+
+  private async authorizedFetch(url: string, accessToken: string): Promise<Response> {
     const res = await this.fetch(url, {
       headers: { ...this.headers(), Authorization: `Bearer ${accessToken}` },
     })
     if (!res.ok) throw await toApiError(res)
-    return (await res.json()) as T
+    return res
   }
 
   private headers() {

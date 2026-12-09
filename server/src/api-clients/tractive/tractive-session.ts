@@ -5,6 +5,7 @@ import {
   TractiveLoginBlockedError,
   type TractiveCredentials,
   type TractiveHttp,
+  type TractiveImage,
   type TractiveToken,
 } from './tractive-http.js'
 
@@ -40,10 +41,21 @@ export class TractiveSession {
     return (await this.getToken()).userId
   }
 
-  async get<T>(url: string, isRetry = false): Promise<T> {
+  get<T>(url: string): Promise<T> {
+    return this.withToken((accessToken) => this.http.get<T>(url, accessToken))
+  }
+
+  getImage(url: string): Promise<TractiveImage> {
+    return this.withToken((accessToken) => this.http.getImage(url, accessToken))
+  }
+
+  private async withToken<T>(
+    call: (accessToken: string) => Promise<T>,
+    isRetry = false,
+  ): Promise<T> {
     const { accessToken } = await this.getToken()
     try {
-      return await this.http.get<T>(url, accessToken)
+      return await call(accessToken)
     } catch (err) {
       if (!(err instanceof TractiveApiError) || err.code !== TractiveErrorCode.TOKEN_INVALID) {
         throw err
@@ -51,7 +63,7 @@ export class TractiveSession {
       if (isRetry) throw this.blockLogins('Tractive rejected a newly issued token', err)
       // Another request may already have replaced the rejected token
       if (this.token?.accessToken === accessToken) this.token = undefined
-      return this.get<T>(url, true)
+      return this.withToken(call, true)
     }
   }
 

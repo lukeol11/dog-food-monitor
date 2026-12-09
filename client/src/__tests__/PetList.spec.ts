@@ -25,6 +25,7 @@ const tracker = (hwId: string) => ({
   powerMode: 'BALANCED',
   batteryState: 'FULL',
   chargingState: 'NOT_CHARGING',
+  capabilities: [],
 })
 
 function serve(routes: Record<string, () => Response>) {
@@ -119,6 +120,50 @@ describe('PetList', () => {
 
     expect(spare).toHaveLength(1)
     expect(spare[0]!.text()).toContain('SPARE')
+  })
+
+  it('refreshes the pet’s location and health, then reloads them', async () => {
+    const fetchMock = serve({
+      '/api/pets': () => json([pet]),
+      '/api/trackers': () => json([tracker('TRACKER1')]),
+      '/api/pets/p1/health/sync': () => new Response(null, { status: 204 }),
+      '/api/trackers/TRACKER1/location/sync': () => new Response(null, { status: 204 }),
+      '/api/pets/p1/health/history': () => json([]),
+      '/api/trackers/TRACKER1/location/history': () => json([]),
+    })
+    const wrapper = await mountList()
+    const requests = (path: string) =>
+      fetchMock.mock.calls.filter(([request]) => new URL(request.url).pathname === path)
+    const historyBefore = requests('/api/pets/p1/health/history').length
+
+    await wrapper.find('.pet .refresh').trigger('click')
+    await flushPromises()
+
+    expect(requests('/api/pets/p1/health/sync').map(([request]) => request.method)).toEqual([
+      'POST',
+    ])
+    expect(requests('/api/trackers/TRACKER1/location/sync').map(([r]) => r.method)).toEqual([
+      'POST',
+    ])
+    expect(requests('/api/pets/p1/health/history').length).toBeGreaterThan(historyBefore)
+    expect(wrapper.find('.pet .refresh').text()).toBe('Refresh')
+  })
+
+  it('shows the error when refreshing fails', async () => {
+    serve({
+      '/api/pets': () => json([pet]),
+      '/api/trackers': () => json([tracker('TRACKER1')]),
+      '/api/pets/p1/health/sync': () => json({ message: 'Tractive request failed' }, 502),
+      '/api/trackers/TRACKER1/location/sync': () => new Response(null, { status: 204 }),
+    })
+    const wrapper = await mountList()
+
+    await wrapper.find('.pet .refresh').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.pet [role="alert"]').text()).toBe(
+      "Couldn't refresh: Tractive request failed",
+    )
   })
 
   it('shows the server error when pets cannot be loaded', async () => {

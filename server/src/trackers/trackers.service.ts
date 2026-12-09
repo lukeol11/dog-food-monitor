@@ -5,7 +5,10 @@ import type { LocationDto } from '../api-clients/tractive/dto/location.dto.js'
 import type { PositionDto } from '../api-clients/tractive/dto/position.dto.js'
 import type { TrackerDto } from '../api-clients/tractive/dto/tracker.dto.js'
 import { parseIsoTimestamp } from '../api-clients/tractive/iso-time.js'
-import { TractiveApiClient } from '../api-clients/tractive/tractive-api-client.service.js'
+import {
+  TractiveApiClient,
+  type TrackerControl,
+} from '../api-clients/tractive/tractive-api-client.service.js'
 import type { TrackerPosition, User } from '../generated/prisma/client.js'
 import { PrismaService } from '../prisma/prisma.service.js'
 import { TrackerPositionSyncService } from './tracker-position-sync.service.js'
@@ -37,6 +40,15 @@ export class TrackersService {
 
   getLocation(user: User, id: string): Promise<LocationDto> {
     return this.tractive.getLocation(user, id)
+  }
+
+  setControl(user: User, id: string, control: TrackerControl, on: boolean): Promise<void> {
+    return this.tractive.setControl(user, id, control, on)
+  }
+
+  async syncLocation(user: User, id: string): Promise<void> {
+    await this.tractive.getTracker(user, id)
+    await this.positionSync.syncTracker(user, id)
   }
 
   async getPositionHistory(

@@ -46,10 +46,11 @@ export class PetHealthSyncService {
     user: User,
     petId: string,
     now: Dayjs = dayjs(),
+    { fresh = false }: { fresh?: boolean } = {},
   ): Promise<PetHealthWithSegments | null> {
     const pet = await this.tractive.getPet(user, petId)
     if (!pet.deviceId) return null
-    const health = await this.tractive.getHealthOverview(user, petId)
+    const health = await this.tractive.getHealthOverview(user, petId, { fresh })
     const date = toDbDate(tractiveDay(health, user.timezone, now))
     const data = toRow(health)
     const segments = toSegments(health)

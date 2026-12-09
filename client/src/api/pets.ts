@@ -1,14 +1,19 @@
 import {
   petsControllerGetHealthHistory,
+  petsControllerGetImage,
   petsControllerList,
+  petsControllerSyncHealth,
   trackersControllerGetHardware,
   trackersControllerGetPositionHistory,
   trackersControllerList,
+  trackersControllerSetControl,
+  trackersControllerSyncLocation,
   weatherControllerGetAtTracker,
   type PetDto,
   type PetHealthDto,
   type PositionDto,
   type TrackerDto,
+  type TrackersControllerSetControlData,
   type WeatherDto,
 } from '@/client'
 import dayjs from 'dayjs'
@@ -75,6 +80,15 @@ export async function fetchHealthHistory(petId: string): Promise<PetHealthDto[]>
   return unwrap(await petsControllerGetHealthHistory({ path: { id: petId } }))
 }
 
+export async function fetchPetImageUrl(petId: string): Promise<string | null> {
+  try {
+    const blob = unwrap(await petsControllerGetImage({ path: { id: petId }, parseAs: 'blob' }))
+    return URL.createObjectURL(blob)
+  } catch {
+    return null
+  }
+}
+
 export async function fetchLocationHistory(
   trackerId: string,
   hours = 24,
@@ -87,4 +101,21 @@ export async function fetchLocationHistory(
       query: { from: from.toISOString(), to: to.toISOString() },
     }),
   )
+}
+
+export type TrackerControl = TrackersControllerSetControlData['path']['control']
+
+export async function setTrackerControl(
+  trackerId: string,
+  control: TrackerControl,
+  on: boolean,
+): Promise<void> {
+  unwrap(await trackersControllerSetControl({ path: { id: trackerId, control }, body: { on } }))
+}
+
+export async function syncLatest(petId: string, trackerId: string | null): Promise<void> {
+  await Promise.all([
+    petsControllerSyncHealth({ path: { id: petId } }).then(unwrap),
+    trackerId && trackersControllerSyncLocation({ path: { id: trackerId } }).then(unwrap),
+  ])
 }

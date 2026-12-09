@@ -353,6 +353,20 @@ describe('TractiveApiClient', () => {
       expect(dataRequests()).toHaveLength(2)
     })
 
+    it('skips the cache for a fresh health overview and caches the new value', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(token()))
+        .mockResolvedValueOnce(json({ pet_id: 'old' }))
+        .mockResolvedValueOnce(json({ pet_id: 'new' }))
+
+      await client.getHealthOverview(user, 'pet-1')
+      expect(await client.getHealthOverview(user, 'pet-1', { fresh: true })).toEqual({
+        petId: 'new',
+      })
+      expect(await client.getHealthOverview(user, 'pet-1')).toEqual({ petId: 'new' })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+
     it('fetches the location again once its 5 second cache expires', async () => {
       vi.useFakeTimers({ now: new Date('2026-12-05T00:00:00Z'), toFake: ['Date'] })
 
@@ -385,6 +399,48 @@ describe('TractiveApiClient', () => {
       `${TRACTIVE_GRAPH_URL}/tracker/ABCDEFGH/positions?time_from=1796428800&time_to=1796472000&format=json_segments`,
     )
     expect(urls).toContain(`${TRACTIVE_APS_URL}/pet/pet-1/health/overview`)
+  })
+
+  describe('pet image', () => {
+    const image = () =>
+      new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } })
+
+    it('fetches the pet’s profile picture with the bearer token', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(token()))
+        .mockResolvedValueOnce(json({ details: { profile_picture_id: 'pic-1' } }))
+        .mockResolvedValueOnce(image())
+
+      const result = await client.getPetImage(user, 'pet-1')
+
+      expect(result).toEqual({ contentType: 'image/png', data: Buffer.from([1, 2, 3]) })
+      const [url, init] = fetchMock.mock.calls[2]
+      expect(url).toBe(`${TRACTIVE_GRAPH_URL}/media/resource/pic-1.128_128_1.jpg`)
+      expect(init.headers.Authorization).toBe('Bearer token-1')
+    })
+
+    it('throws TractiveNotFoundError when the pet has no picture', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(token()))
+        .mockResolvedValueOnce(json({ details: { profile_picture_id: null } }))
+
+      await expect(client.getPetImage(user, 'pet-1')).rejects.toThrow(
+        new TractiveNotFoundError('Pet pet-1 has no picture'),
+      )
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('logs in again and retries once when Tractive rejects the token', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(token('stale')))
+        .mockResolvedValueOnce(json({ details: { profile_picture_id: 'pic-1' } }))
+        .mockResolvedValueOnce(json({ code: 8002, message: 'Token invalid' }, 401))
+        .mockResolvedValueOnce(json(token('fresh')))
+        .mockResolvedValueOnce(image())
+
+      expect((await client.getPetImage(user, 'pet-1')).data).toEqual(Buffer.from([1, 2, 3]))
+      expect(fetchMock.mock.calls[4][1].headers.Authorization).toBe('Bearer fresh')
+    })
   })
 
   describe('position history timestamps', () => {

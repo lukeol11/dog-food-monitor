@@ -58,8 +58,10 @@ describe('Request logging (integration)', () => {
   })
 
   it('logs non-OK responses as errors', async () => {
-    await request(app.getHttpServer()).get('/pets/pet-1').expect(401)
-    expect(httpMessages(error)).toEqual([expect.stringMatching(/^GET \/pets\/pet-1 401 \d+ms$/)])
+    await request(app.getHttpServer()).get('/pets/pet-1/health').expect(401)
+    expect(httpMessages(error)).toEqual([
+      expect.stringMatching(/^GET \/pets\/pet-1\/health 401 \d+ms$/),
+    ])
     expect(httpMessages(log)).toEqual([])
   })
 })
