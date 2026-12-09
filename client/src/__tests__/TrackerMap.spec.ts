@@ -3,22 +3,33 @@ import { client } from '@/client/client.gen'
 import { flushPromises, mount } from '@vue/test-utils'
 import TrackerMap from '../components/TrackerMap.vue'
 
+interface Layer {
+  addTo: (map: unknown) => Layer
+  bindTooltip: (content: string) => Layer
+}
+
+interface LeafletMap {
+  fitBounds: (...args: unknown[]) => void
+  remove: () => void
+}
+
 const leaflet = vi.hoisted(() => {
   const layer = () =>
-    vi.fn(function (..._args: unknown[]) {
-      const instance = { addTo: vi.fn(), bindTooltip: vi.fn() }
-      instance.addTo.mockReturnValue(instance)
-      instance.bindTooltip.mockReturnValue(instance)
+    vi.fn<(...args: unknown[]) => Layer>(function () {
+      const instance: Layer = {
+        addTo: vi.fn<Layer['addTo']>(() => instance),
+        bindTooltip: vi.fn<Layer['bindTooltip']>(() => instance),
+      }
       return instance
     })
   return {
-    Map: vi.fn(function (..._args: unknown[]) {
-      return { fitBounds: vi.fn(), remove: vi.fn() }
+    Map: vi.fn<(...args: unknown[]) => LeafletMap>(function () {
+      return { fitBounds: vi.fn<LeafletMap['fitBounds']>(), remove: vi.fn<LeafletMap['remove']>() }
     }),
     TileLayer: layer(),
     Polyline: layer(),
     CircleMarker: layer(),
-    LatLngBounds: vi.fn(function (..._args: unknown[]) {}),
+    LatLngBounds: vi.fn<(...args: unknown[]) => void>(function () {}),
   }
 })
 
