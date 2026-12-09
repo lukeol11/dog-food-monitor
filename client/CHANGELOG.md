@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/lukeol11/dog-food-monitor/compare/client-v0.3.0...client-v0.4.0) (2026-12-09)
+
+
+### Features
+
+* added pet image to frontend and light/buzzer controls ([#10](https://github.com/lukeol11/dog-food-monitor/issues/10)) ([48cf41a](https://github.com/lukeol11/dog-food-monitor/commit/48cf41aa80228dd867c7e635b6cae7fe6e2d33fc))
+
 ## [0.3.0](https://github.com/lukeol11/dog-food-monitor/compare/client-v0.2.0...client-v0.3.0) (2026-12-09)
 
 ### Features
