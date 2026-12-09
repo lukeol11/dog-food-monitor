@@ -1,6 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager'
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import type { Cache } from 'cache-manager'
+import dayjs from 'dayjs'
 import type { CurrentWeather } from 'openweather-api-node'
 import { OpenWeatherMapApiClient } from '../api-clients/open-weather-map/open-weather-map-api-client.service.js'
 import type { LocationDto } from '../api-clients/tractive/dto/location.dto.js'
@@ -49,10 +50,10 @@ export class WeatherService {
           trackerId,
           latitude: latlong[0],
           longitude: latlong[1],
-          locationTime: new Date(locationTime),
-          observedAt: new Date(time),
-          sunrise: new Date(sunrise),
-          sunset: new Date(sunset),
+          locationTime: dayjs(locationTime).toDate(),
+          observedAt: dayjs(time).toDate(),
+          sunrise: dayjs(sunrise).toDate(),
+          sunset: dayjs(sunset).toDate(),
           ...conditions,
         },
       })
@@ -67,7 +68,7 @@ function toWeatherDto(location: LocationDto, current: CurrentWeather): WeatherDt
   return {
     latlong: location.latlong,
     locationTime: location.time,
-    time: current.dt.toISOString(),
+    time: dayjs(current.dt).toISOString(),
     condition: weather.main,
     description: weather.description,
     icon: weather.icon.raw,
@@ -80,7 +81,7 @@ function toWeatherDto(location: LocationDto, current: CurrentWeather): WeatherDt
     cloudCoverPercent: weather.clouds,
     rainMmLastHour: weather.rain ?? 0,
     snowMmLastHour: weather.snow ?? 0,
-    sunrise: astronomical.sunrise.toISOString(),
-    sunset: astronomical.sunset.toISOString(),
+    sunrise: dayjs(astronomical.sunrise).toISOString(),
+    sunset: dayjs(astronomical.sunset).toISOString(),
   }
 }

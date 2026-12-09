@@ -1,6 +1,7 @@
-import { Controller, Get, Param } from '@nestjs/common'
+import { Controller, Get, Param, Query } from '@nestjs/common'
 import {
   ApiBadGatewayResponse,
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiNotFoundResponse,
@@ -12,6 +13,8 @@ import {
 import { HealthOverviewDto } from '../api-clients/tractive/dto/health-overview.dto.js'
 import { CurrentUser } from '../auth/current-user.decorator.js'
 import type { User } from '../generated/prisma/client.js'
+import { HealthHistoryQueryDto } from './dto/health-history-query.dto.js'
+import { PetHealthDto } from './dto/pet-health.dto.js'
 import { PetDto } from './dto/pet.dto.js'
 import { PetsService } from './pets.service.js'
 
@@ -43,5 +46,21 @@ export class PetsController {
   @ApiNotFoundResponse({ description: 'Pet not found' })
   getHealth(@CurrentUser() user: User, @Param('id') id: string): Promise<HealthOverviewDto> {
     return this.pets.getHealth(user, id)
+  }
+
+  @Get(':id/health/history')
+  @ApiOkResponse({
+    type: PetHealthDto,
+    isArray: true,
+    description: 'Saved daily health data, oldest first. Days with no saved data are left out',
+  })
+  @ApiBadRequestResponse({ description: 'Invalid dates, or the range is reversed or too long' })
+  @ApiNotFoundResponse({ description: 'Pet not found' })
+  getHealthHistory(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Query() query: HealthHistoryQueryDto,
+  ): Promise<PetHealthDto[]> {
+    return this.pets.getHealthHistory(user, id, query)
   }
 }

@@ -14,9 +14,23 @@ export function createPrismaStub() {
     $runCommandRaw: vi.fn().mockRejectedValue(new Error('Use the mongodb provider')),
     $queryRawUnsafe: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
     $disconnect: vi.fn().mockResolvedValue(undefined),
-    user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+    user: {
+      findUnique: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
     tractiveAccounts,
     weatherReading: { create: vi.fn().mockResolvedValue({}) },
+    trackerPosition: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    petHealth: {
+      upsert: vi.fn().mockResolvedValue({}),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     tractiveAccount: {
       findUnique: vi.fn(({ where }: Where) =>
         Promise.resolve(tractiveAccounts.get(where.userId) ?? null),

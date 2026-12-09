@@ -83,7 +83,7 @@ describe('Trackers endpoints (integration)', () => {
       .expect([{ hwId: 'ABCDEFGH' }])
   })
 
-  it('GET /trackers/:id strips _ fields, camelCases keys and returns ISO timestamps', async () => {
+  it('GET /trackers?id= strips _ fields, camelCases keys and returns ISO timestamps', async () => {
     routes['/tracker/ABCDEFGH'] = {
       body: {
         hw_id: 'ABCDEFGH',
@@ -94,13 +94,14 @@ describe('Trackers endpoints (integration)', () => {
       },
     }
     await request(app.getHttpServer())
-      .get('/trackers/ABCDEFGH')
+      .get('/trackers?id=ABCDEFGH')
       .expect(200)
-      .expect({ hwId: 'ABCDEFGH', prioritizedZoneEnteredAt: '2026-12-05T00:00:00.000Z' })
+      .expect([{ hwId: 'ABCDEFGH', prioritizedZoneEnteredAt: '2026-12-05T00:00:00.000Z' }])
+    expect(tractiveRequests().some((url) => url.endsWith('/trackers'))).toBe(false)
   })
 
-  it('GET /trackers/:id returns 404 for a tracker not on the account', async () => {
-    const res = await request(app.getHttpServer()).get('/trackers/ZZZZZZZZ').expect(404)
+  it('GET /trackers?id= returns 404 for a tracker not on the account', async () => {
+    const res = await request(app.getHttpServer()).get('/trackers?id=ZZZZZZZZ').expect(404)
     expect(res.body.message).toBe('Tracker ZZZZZZZZ not found')
   })
 
@@ -124,16 +125,56 @@ describe('Trackers endpoints (integration)', () => {
       .expect({ latlong: [53.3, -6.2], time: '2026-12-05T00:00:00.000Z' })
   })
 
-  it('GET /trackers/:id/history converts ISO query params for Tractive', async () => {
+  it('GET /trackers/:id/location/history asks Tractive when nothing is saved', async () => {
+    routes['/tracker/ABCDEFGH'] = { body: { _id: 'ABCDEFGH', hw_id: 'ABCDEFGH' } }
     routes['/tracker/ABCDEFGH/positions'] = { body: [[{ time: 1796428800, alt: 60 }]] }
     await request(app.getHttpServer())
-      .get('/trackers/ABCDEFGH/history')
+      .get('/trackers/ABCDEFGH/location/history')
       .query({ from: '2026-12-05T00:00:00Z', to: '2026-12-05T12:00:00Z' })
       .expect(200)
       .expect([[{ time: '2026-12-05T00:00:00.000Z', alt: 60 }]])
-    const params = new URL(tractiveRequests()[0]!).searchParams
+    const positionsRequest = tractiveRequests().find((url) => url.includes('/positions'))!
+    const params = new URL(positionsRequest).searchParams
     expect(params.get('time_from')).toBe('1796428800')
     expect(params.get('time_to')).toBe('1796472000')
+  })
+
+  it('GET /trackers/:id/location/history serves saved positions without asking Tractive', async () => {
+    routes['/tracker/ABCDEFGH'] = { body: { _id: 'ABCDEFGH', hw_id: 'ABCDEFGH' } }
+    prisma.trackerPosition.findMany.mockResolvedValueOnce([
+      {
+        id: 'row-1',
+        trackerId: 'ABCDEFGH',
+        time: new Date('2026-12-05T06:00:00Z'),
+        latitude: 53.3,
+        longitude: -6.2,
+        altitudeM: 60,
+        speed: null,
+        courseDeg: null,
+        positionUncertaintyM: 30,
+        sensorUsed: 'GPS',
+        createdAt: new Date('2026-12-05T06:30:00Z'),
+      },
+    ])
+
+    await request(app.getHttpServer())
+      .get('/trackers/ABCDEFGH/location/history')
+      .query({ from: '2026-12-05T00:00:00Z', to: '2026-12-05T12:00:00Z' })
+      .expect(200)
+      .expect([
+        [
+          {
+            time: '2026-12-05T06:00:00.000Z',
+            latlong: [53.3, -6.2],
+            alt: 60,
+            speed: null,
+            course: null,
+            posUncertainty: 30,
+            sensorUsed: 'GPS',
+          },
+        ],
+      ])
+    expect(tractiveRequests().some((url) => url.includes('/positions'))).toBe(false)
   })
 
   it.each([
@@ -148,12 +189,12 @@ describe('Trackers endpoints (integration)', () => {
       { from: '2026-12-05T12:00:00Z', to: '2026-12-05T00:00:00Z' },
       /"from" must be before "to"/,
     ],
-  ])('GET /trackers/:id/history returns 400 for %s', async (_, query, message) => {
+  ])('GET /trackers/:id/location/history returns 400 for %s', async (_, query, message) => {
     const res = await request(app.getHttpServer())
-      .get('/trackers/ABCDEFGH/history')
+      .get('/trackers/ABCDEFGH/location/history')
       .query(query)
       .expect(400)
-    expect(res.body.message).toMatch(message)
+    expect(res.body.message).toEqual(expect.arrayContaining([expect.stringMatching(message)]))
     expect(tractiveRequests()).toHaveLength(0)
   })
 })

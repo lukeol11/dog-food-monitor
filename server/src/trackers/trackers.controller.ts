@@ -19,6 +19,7 @@ import { PositionDto } from '../api-clients/tractive/dto/position.dto.js'
 import { TrackerDto } from '../api-clients/tractive/dto/tracker.dto.js'
 import { CurrentUser } from '../auth/current-user.decorator.js'
 import type { User } from '../generated/prisma/client.js'
+import { LocationHistoryQueryDto } from './dto/location-history-query.dto.js'
 import { TrackersService } from './trackers.service.js'
 
 @ApiTags('trackers')
@@ -32,16 +33,20 @@ export class TrackersController {
   constructor(private readonly trackers: TrackersService) {}
 
   @Get()
-  @ApiOkResponse({ type: TrackerDto, isArray: true })
-  list(@CurrentUser() user: User): Promise<TrackerDto[]> {
-    return this.trackers.list(user)
-  }
-
-  @Get(':id')
-  @ApiOkResponse({ type: TrackerDto })
+  @ApiQuery({
+    name: 'id',
+    required: false,
+    description: 'Return only this tracker',
+    example: 'ABCDEFGH',
+  })
+  @ApiOkResponse({
+    type: TrackerDto,
+    isArray: true,
+    description: 'Every tracker on the account, or only the one with the given ID',
+  })
   @ApiNotFoundResponse({ description: 'Tracker not found' })
-  get(@CurrentUser() user: User, @Param('id') id: string): Promise<TrackerDto> {
-    return this.trackers.get(user, id)
+  async list(@CurrentUser() user: User, @Query('id') id?: string): Promise<TrackerDto[]> {
+    return id ? [await this.trackers.get(user, id)] : this.trackers.list(user)
   }
 
   @Get(':id/hardware')
@@ -58,16 +63,8 @@ export class TrackersController {
     return this.trackers.getLocation(user, id)
   }
 
-  @Get(':id/history')
+  @Get(':id/location/history')
   @ApiExtraModels(PositionDto)
-  @ApiQuery({
-    name: 'from',
-    description: 'ISO 8601 timestamp (UTC if no offset)',
-  })
-  @ApiQuery({
-    name: 'to',
-    description: 'ISO 8601 timestamp (UTC if no offset)',
-  })
   @ApiOkResponse({
     description: 'Positions grouped into segments',
     schema: {
@@ -80,8 +77,7 @@ export class TrackersController {
   getPositionHistory(
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Query('from') from: string,
-    @Query('to') to: string,
+    @Query() { from, to }: LocationHistoryQueryDto,
   ): Promise<PositionDto[][]> {
     return this.trackers.getPositionHistory(user, id, from, to)
   }

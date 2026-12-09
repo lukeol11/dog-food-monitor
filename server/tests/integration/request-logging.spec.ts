@@ -9,6 +9,7 @@ import { createPrismaStub } from './prisma.stub.js'
 describe('Request logging (integration)', () => {
   let app: INestApplication<App>
   const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {})
+  const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
 
   beforeAll(async () => {
     vi.stubEnv('AUTH_ENABLED', 'true')
@@ -27,33 +28,38 @@ describe('Request logging (integration)', () => {
     await app.close()
     vi.unstubAllEnvs()
     log.mockRestore()
+    error.mockRestore()
   })
 
   beforeEach(() => {
     log.mockClear()
+    error.mockClear()
   })
 
-  const loggedRoutes = () =>
-    log.mock.contexts
+  const httpMessages = (spy: typeof log) =>
+    spy.mock.contexts
       .map((logger, i) => [
         (logger as unknown as { context?: string }).context,
-        log.mock.calls[i]![0],
+        spy.mock.calls[i]![0],
       ])
       .filter(([context]) => context === 'HTTP')
       .map(([, message]) => message)
 
-  it('logs the method and path of each request', async () => {
+  it('logs the method, path, status and duration of each request', async () => {
     await request(app.getHttpServer()).get('/health/live').expect(200)
-    expect(loggedRoutes()).toEqual(['GET /health/live'])
+    expect(httpMessages(log)).toEqual([expect.stringMatching(/^GET \/health\/live 200 \d+ms$/)])
+    expect(httpMessages(error)).toEqual([])
   })
 
   it('leaves the query string out of the log', async () => {
     await request(app.getHttpServer()).get('/users').query({ email: 'owner@example.com' })
-    expect(loggedRoutes()).toEqual(['GET /users'])
+    const messages = [...httpMessages(log), ...httpMessages(error)]
+    expect(messages).toEqual([expect.stringMatching(/^GET \/users \d{3} \d+ms$/)])
   })
 
-  it('logs requests the auth guard rejects', async () => {
+  it('logs non-OK responses as errors', async () => {
     await request(app.getHttpServer()).get('/pets/pet-1').expect(401)
-    expect(loggedRoutes()).toEqual(['GET /pets/pet-1'])
+    expect(httpMessages(error)).toEqual([expect.stringMatching(/^GET \/pets\/pet-1 401 \d+ms$/)])
+    expect(httpMessages(log)).toEqual([])
   })
 })

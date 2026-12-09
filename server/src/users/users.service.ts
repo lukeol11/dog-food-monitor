@@ -52,6 +52,10 @@ export class UsersService {
     }
   }
 
+  findAllWithTractiveAccount(): Promise<User[]> {
+    return this.prisma.user.findMany({ where: { tractiveAccount: { isNot: null } } })
+  }
+
   update(userId: string, data: { name?: string; timezone?: string }): Promise<User> {
     return this.prisma.user.update({ where: { id: userId }, data })
   }
