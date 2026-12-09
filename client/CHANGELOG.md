@@ -2,10 +2,9 @@
 
 ## [0.3.0](https://github.com/lukeol11/dog-food-monitor/compare/client-v0.2.0...client-v0.3.0) (2026-12-09)
 
-
 ### Features
 
-* store location and health data ([#8](https://github.com/lukeol11/dog-food-monitor/issues/8)) ([a55febc](https://github.com/lukeol11/dog-food-monitor/commit/a55febca8bbcf7c4d7ea7891f28584778ab021de))
+- store location and health data ([#8](https://github.com/lukeol11/dog-food-monitor/issues/8)) ([a55febc](https://github.com/lukeol11/dog-food-monitor/commit/a55febca8bbcf7c4d7ea7891f28584778ab021de))
 
 ## [0.2.0](https://github.com/lukeol11/dog-food-monitor/compare/client-v0.1.0...client-v0.2.0) (2026-12-07)
 
