@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { APP_PIPE } from '@nestjs/core'
+import { ScheduleModule } from '@nestjs/schedule'
 import { AuthModule } from './auth/auth.module.js'
 import { HealthModule } from './health/health.module.js'
 import { RequestLoggerMiddleware } from './logging/request-logger.middleware.js'
@@ -14,6 +15,7 @@ import { WeatherModule } from './weather/weather.module.js'
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     AuthModule,
     PrismaModule,
     UsersModule,

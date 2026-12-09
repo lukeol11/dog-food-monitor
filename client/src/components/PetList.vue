@@ -2,7 +2,9 @@
 import { onMounted, ref } from 'vue'
 import { fetchPetsOverview, type PetsOverview } from '@/api/pets'
 import type { PetDto } from '@/client'
+import PetHealthCharts from './PetHealthCharts.vue'
 import TrackerDetails from './TrackerDetails.vue'
+import TrackerMap from './TrackerMap.vue'
 
 const overview = ref<PetsOverview>()
 const error = ref<string>()
@@ -36,8 +38,12 @@ onMounted(async () => {
         <li v-for="{ pet, tracker } in overview.pets" :key="pet.id" class="pet">
           <h3>{{ pet.name }}</h3>
           <p>{{ describe(pet) }}</p>
-          <TrackerDetails v-if="tracker" :summary="tracker" />
+          <template v-if="tracker">
+            <TrackerDetails :summary="tracker" />
+            <TrackerMap :tracker-id="tracker.tracker.hwId" />
+          </template>
           <p v-else>Tracker {{ pet.trackerId }} not found</p>
+          <PetHealthCharts :pet-id="pet.id" />
         </li>
       </ul>
 
@@ -60,7 +66,7 @@ onMounted(async () => {
 <style scoped>
 ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
   gap: 1rem;
   padding: 0;
   list-style: none;

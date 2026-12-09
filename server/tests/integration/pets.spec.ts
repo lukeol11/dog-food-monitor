@@ -134,6 +134,54 @@ describe('Pets endpoints (integration)', () => {
     await request(app.getHttpServer()).get('/pets/pet-1/health').expect(200).expect(overview)
   })
 
+  it('GET /pets/:id/health/history returns saved days for the requested range', async () => {
+    routes['/trackable_object/pet-1'] = { body: rawPet }
+    prisma.petHealth.findMany.mockResolvedValueOnce([
+      {
+        id: 'row-1',
+        petId: 'pet-1',
+        trackerId: 'ABCDEFGH',
+        date: new Date('2026-12-08T00:00:00Z'),
+        activityDataSyncedAt: new Date('2026-12-08T23:40:00Z'),
+        activeMinutes: 146,
+        activeMinutesGoal: 60,
+        hourlyActiveMinutes: [],
+        hourlyVeryActiveMinutes: [],
+        daySleepMinutes: 120,
+        nightSleepMinutes: 540,
+        calmMinutes: 180,
+        barkStatus: 'NORMAL',
+        restingHeartRateStatus: 'NORMAL',
+        restingRespiratoryRateStatus: 'NORMAL',
+        scratchStatus: 'NORMAL',
+        stateSegments: [],
+        createdAt: new Date('2026-12-08T00:55:00Z'),
+        updatedAt: new Date('2026-12-08T23:55:00Z'),
+      },
+    ])
+
+    const res = await request(app.getHttpServer())
+      .get('/pets/pet-1/health/history?from=2026-12-01&to=2026-12-08')
+      .expect(200)
+
+    expect(res.body).toHaveLength(1)
+    expect(res.body[0]).toMatchObject({ date: '2026-12-08', activeMinutes: 146 })
+  })
+
+  it('GET /pets/:id/health/history rejects dates that are not YYYY-MM-DD', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/pets/pet-1/health/history?from=2026-12-01T00:00:00Z')
+      .expect(400)
+    expect(res.body.message).toContain('"from" must be a date in the form YYYY-MM-DD')
+  })
+
+  it('GET /pets/:id/health/history rejects "from" after "to"', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/pets/pet-1/health/history?from=2026-12-09&to=2026-12-01')
+      .expect(400)
+    expect(res.body.message).toContain('"from" must not be after "to"')
+  })
+
   it('returns 502 when Tractive is unreachable', async () => {
     fetchMock.mockImplementation((url: string) =>
       url.endsWith('/auth/token')

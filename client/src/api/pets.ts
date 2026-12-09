@@ -1,12 +1,17 @@
 import {
+  petsControllerGetHealthHistory,
   petsControllerList,
   trackersControllerGetHardware,
+  trackersControllerGetPositionHistory,
   trackersControllerList,
   weatherControllerGetAtTracker,
   type PetDto,
+  type PetHealthDto,
+  type PositionDto,
   type TrackerDto,
   type WeatherDto,
 } from '@/client'
+import dayjs from 'dayjs'
 import { unwrap } from './request'
 
 export interface TrackerSummary {
@@ -64,4 +69,22 @@ export async function fetchPetsOverview(): Promise<PetsOverview> {
     pets: pets.map((pet) => ({ pet, tracker: summaries.get(pet.trackerId) ?? null })),
     unassignedTrackers: [...summaries.values()].filter(({ tracker }) => !worn.has(tracker.hwId)),
   }
+}
+
+export async function fetchHealthHistory(petId: string): Promise<PetHealthDto[]> {
+  return unwrap(await petsControllerGetHealthHistory({ path: { id: petId } }))
+}
+
+export async function fetchLocationHistory(
+  trackerId: string,
+  hours = 24,
+): Promise<PositionDto[][]> {
+  const to = dayjs()
+  const from = to.subtract(hours, 'hour')
+  return unwrap(
+    await trackersControllerGetPositionHistory({
+      path: { id: trackerId },
+      query: { from: from.toISOString(), to: to.toISOString() },
+    }),
+  )
 }

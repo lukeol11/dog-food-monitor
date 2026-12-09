@@ -33,6 +33,11 @@
     "node": ">=26.14.0"
   },
   "lint-staged": {
-    "*": "prettier --write --ignore-unknown"
+    "*.{ts,mts,cts,js,mjs,cjs,vue}": [
+      "prettier --write",
+      "oxlint --type-aware",
+      "eslint --cache --no-warn-ignored"
+    ],
+    "!(*.{ts,mts,cts,js,mjs,cjs,vue})": "prettier --write --ignore-unknown"
   }
 }

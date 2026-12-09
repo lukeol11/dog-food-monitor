@@ -62,3 +62,57 @@ model WeatherReading {
   @@index([trackerId, observedAt])
   @@map("weather_readings")
 }
+
+model PetHealth {
+  id                           String                  @id @default(uuid()) @db.Uuid
+  petId                        String                  @map("pet_id")
+  trackerId                    String                  @map("tracker_id")
+  date                         DateTime                @db.Date
+  activityDataSyncedAt         DateTime                @map("activity_data_synced_at")
+  activeMinutes                Int                     @map("active_minutes")
+  activeMinutesGoal            Int                     @map("active_minutes_goal")
+  hourlyActiveMinutes          Int[]                   @map("hourly_active_minutes")
+  hourlyVeryActiveMinutes      Int[]                   @map("hourly_very_active_minutes")
+  daySleepMinutes              Int                     @map("day_sleep_minutes")
+  nightSleepMinutes            Int                     @map("night_sleep_minutes")
+  calmMinutes                  Int                     @map("calm_minutes")
+  barkStatus                   String                  @map("bark_status")
+  restingHeartRateStatus       String                  @map("resting_heart_rate_status")
+  restingRespiratoryRateStatus String                  @map("resting_respiratory_rate_status")
+  scratchStatus                String                  @map("scratch_status")
+  stateSegments                PetHealthStateSegment[]
+  createdAt                    DateTime                @default(now()) @map("created_at")
+  updatedAt                    DateTime                @updatedAt @map("updated_at")
+
+  @@unique([petId, trackerId, date])
+  @@map("pet_health")
+}
+
+model PetHealthStateSegment {
+  id                 String    @id @default(uuid()) @db.Uuid
+  petHealthId        String    @map("pet_health_id") @db.Uuid
+  petHealth          PetHealth @relation(fields: [petHealthId], references: [id], onDelete: Cascade)
+  startOffsetSeconds Int       @map("start_offset_seconds")
+  durationSeconds    Int       @map("duration_seconds")
+  state              String
+
+  @@index([petHealthId, startOffsetSeconds])
+  @@map("pet_health_state_segments")
+}
+
+model TrackerPosition {
+  id                   String   @id @default(uuid()) @db.Uuid
+  trackerId            String   @map("tracker_id")
+  time                 DateTime
+  latitude             Float
+  longitude            Float
+  altitudeM            Float    @map("altitude_m")
+  speed                Float?
+  courseDeg            Float?   @map("course_deg")
+  positionUncertaintyM Float    @map("position_uncertainty_m")
+  sensorUsed           String   @map("sensor_used")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@unique([trackerId, time])
+  @@map("tracker_positions")
+}
